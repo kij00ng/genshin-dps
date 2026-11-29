@@ -172,6 +172,7 @@ tbody tr:hover{background:var(--hover)}
 .up{color:var(--good)}.down{color:var(--bad)}.zero{color:var(--tx3)}
 .tag{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;
   background:var(--panel2);color:var(--tx3);border:1px solid var(--line);margin-left:5px}
+.tag:empty{display:none}
 .tag.r5{color:var(--r5);border-color:var(--r5Line)}
 .tag.r4{color:var(--r4);border-color:var(--r4Line)}
 .tag.cur{color:var(--priTx);border-color:var(--priLine)}
@@ -1726,6 +1727,9 @@ Object.assign(SET_DEF_CHAR, { klee: 'adaycarvedfromrisingwinds', yanfei: 'crimso
 // 산드로네·오데트: 피해 대부분이 별 초전도(원소 피해 보너스가 붙지 않는 직접 피해)라 공격력 성배가 높다 —
 // 산드로네 116.4k(공격력) vs 111.6k(얼음 피해), 파티 전체 자동 맞춤도 둘 다 공격력 성배를 고름, 2026-11-28
 // 나머지: 사용자 목록 중 가이드 추천과 일치하는 칸 (2026-11-28). 여기서 정한 왕관은 무기 부옵션으로 뒤집지 않는다.
+// 자동 최적화가 바꾸지 않는 주옵션 (2026-11-29): 야에 미코 왕관은 치확 고정.
+//   기본 파티에서 치피 왕관(63.9%/237.9%)과 치확 왕관(78.5%/195.6%)이 파티 DPS 0.07% 차이(오차)라 균형 잡힌 쪽으로 고정
+const MAIN_LOCK = { yaemiko: { circlet: 'cr' } };
 const MAINS_DEF_CHAR = { sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' },
   diluc: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' }, dehya: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   klee: { sands: 'atk%', goblet: 'pyro%', circlet: 'cr' }, hutao: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
@@ -1815,6 +1819,9 @@ function sane(m) {
   // 예전 버전의 'gcsim 최적화'(opt)는 최적화 버튼이 없어져 다시 돌릴 방법이 없다 → 자동 최적화로 바꿔 장비가 바뀌면 다시 맞춘다
   if (!m.subsSrc || m.subsSrc === 'opt') m.subsSrc = m.subs ? 'auto' : 'default';
   if (m.mainsAuto == null) m.mainsAuto = true;
+  // 고정 주옵션: 자동 최적화를 쓰는 캐릭터는 저장된 값과 달라도 고정값으로 되돌린다 (부옵션은 다시 맞춤)
+  const lk = typeof MAIN_LOCK !== 'undefined' && MAIN_LOCK[m.gc];
+  if (lk && m.mainsAuto !== false && Object.keys(lk).some(k => m.mains[k] !== lk[k])) { Object.assign(m.mains, lk); if (m.subsSrc === 'auto') { m.subs = null; m.subsSrc = 'default'; } }
   if (m.subsSrc === 'default') m.subs = null;
   return m;
 }
@@ -1972,10 +1979,10 @@ const FIT_ITERS = 8;
 /* 부옵션·주옵션 최적화 공통: st의 idxs 캐릭터를 같은 시드 짧은 계산으로 맞춘다 (erfit.js의 optimizeAll) */
 // 후보 스탯·주옵션: 캐릭터 분류로 좁히지 않고 전부 (버프에 쓰는 스탯이 피해 계수와 다른 서포터가 많아서). 고르는 건 측정값이 한다
 const OPT_KEYS = m => ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em', 'er'];
-const MAIN_OPTS = m => { const c = CH[m.gc];
-  return { sands: ['atk%', 'hp%', 'def%', 'em', 'er'],
-    goblet: [c.ele ? c.ele + '%' : 'phys%', 'atk%', 'hp%', 'def%', 'em'],
-    circlet: ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em'] }; };
+const MAIN_OPTS = m => { const c = CH[m.gc], lk = MAIN_LOCK[m.gc] || {};
+  return { sands: lk.sands ? [lk.sands] : ['atk%', 'hp%', 'def%', 'em', 'er'],
+    goblet: lk.goblet ? [lk.goblet] : [c.ele ? c.ele + '%' : 'phys%', 'atk%', 'hp%', 'def%', 'em'],
+    circlet: lk.circlet ? [lk.circlet] : ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em'] }; };
 /* 원소폭발이 에너지가 아니라 자기 자원을 쓰는 캐릭터(스커크: 뱀의 교활, 마비카: 투지 — 원소 에너지 최대치 0)는
    "에너지 무시" 계산에서 원소폭발이 자원 조건까지 무시해 더 많이 나온다. 원충 부족 판정에서 뺀다 (원충을 넣어도 소용없다) */
 const NO_ENERGY_BURST = new Set(['skirk', 'mavuika']);
@@ -2412,7 +2419,7 @@ function memberCard(m, i, res, asm) {
       <span>원소 충전 효율<b>${pc(fs.er)}</b></span><span>${c.ele ? ELE[c.ele][0] + ' 피해' : '피해'}<b>${pc(fs[c.ele + '%'] || 0)}</b></span>
     </div>` : ''}
     <div class="foot2">
-      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' || m.subsSrc === 'kqm' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : m.subsSrc === 'kqm' ? 'KQM 설정' : (m.subsSrc === 'auto' ? '자동 최적화' + (m.mainsAuto === false ? ' (주옵션은 직접 고른 것)' : '') : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
+      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' || m.subsSrc === 'kqm' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : m.subsSrc === 'kqm' ? 'KQM 설정' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
         ${(() => { // 유효옵션 개수: 유동 굴림을 넣은 옵션마다 (고정 2 + 유동) — 처음 붙은 줄과 강화 굴림을 합친 수
           const eff = Object.entries(subs).filter(([, n]) => n > 0).map(([k, n]) => [k, n + 2]);
           const tot = eff.reduce((s, [, n]) => s + n, 0);
