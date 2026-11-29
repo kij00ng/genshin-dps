@@ -944,6 +944,58 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
   }
 
+  // ---- 메인 딜러 블록 다시 짜기 (2026-11-29): 캐릭터 특성 + KQM에서 그 캐릭터가 메인 딜러인 파티의 과반 패턴 ----
+  //   후보를 그 캐릭터의 대표 파티 2곳(KQM이 적으면 특성에 맞춘 파티)에서 지금 블록과 같은 장비로 500회씩 돌려,
+  //   두 파티 모두 높거나 한쪽이 크게 높고 다른 쪽이 1% 안쪽으로만 낮을 때 바꿨다. 숫자는 파티별 변화.
+  Object.entries({
+    // KQM 과반: 원소폭발 → E 뒤 일반 5타·대시·2타+강공격 묶음. +10.7% / -0.8%
+    skirk: {"step": ["if .$.burst.ready { $ burst; }", "$ skill, attack:5, dash, attack:2, charge, dash, attack:5, dash, attack:5, dash, attack:2, charge, dash, attack:5, dash, attack;"], "reps": 1},
+    // KQM 과반: E → 5타·대시 ×3 → 1타, 원소폭발은 그 뒤. +8.4% / +9.9%
+    yoimiya: {"step": ["$ skill, attack:5, dash, attack:5, dash, attack:5, dash, attack;", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // KQM 과반: 2타 → 강공격 → 점프 캔슬. +8.3% / +8.5% (한운 원소폭발 중에는 점프 대신 대시)
+    hutao: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff { $ attack:2, charge, dash; } else { $ attack:2, charge, jump; }"]},
+    // KQM 과반: 원소폭발 → 홀드 E → 3타·대시. +11.6% / +13.3%
+    navia: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:3, dash;"]},
+    // KQM 과반: E → 1타 → 원소폭발 → 4타 → 홀드 E → 4타. +6.0% / +11.4%
+    eula: {"step": ["$ skill, attack;", "if .$.burst.ready { $ burst; }", "$ attack:4, skill[hold=1], attack:4, attack:4;"], "reps": 1},
+    // 조준 사격을 약점에. +0.2% / +2.2%
+    lyney: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim[weakspot=1];"]},
+    // KQM 과반: E → 대시 → 1타, 원소폭발, 3타·대시. +6.8% / +6.7%
+    razor: {"step": ["if .$.skill.ready { $ skill, dash, attack; }", "if .$.burst.ready { $ burst; }", "$ attack:3, dash;"]},
+    // KQM 과반: E → 2타 → E(압력 해방). -0.2% / +6.6%
+    freminet: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, attack:2, skill; }", "$ attack:2;"]},
+    // KQM 과반: E → 원소폭발(주먹 10회) → E. +0.5% / +3.8%
+    dehya: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst, attack:10; }", "if .$.skill.ready { $ skill; }", "$ attack;"]},
+    // 4타·대시. -0.2% / +8.8%
+    noelle: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4, dash;"]},
+    // KQM 과반: 근접 E → (2타+강공격·대시)×4 → 원소폭발(근접) → 걷기 → E로 해제. +12.4% / +11.8%
+    tartaglia: {"step": ["$ skill, attack:2, charge, dash, attack:2, charge, dash, attack:2, charge, dash, attack:2, charge, dash;", "if .$.burst.ready { $ burst; }", "$ walk, skill;"], "reps": 1},
+    // KQM 과반: 1타+강공격·대시. -0.4% / +11.3%
+    columbina: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack, charge, dash;"]},
+    // KQM 과반: E → 1타 → 낙하 → 강공격 → 낙하, 원소폭발. +17.3% / +43.1%
+    varesa: {"step": ["if .$.skill.ready { $ skill, attack, high_plunge[collision=1], charge, high_plunge[collision=1]; }", "if .$.burst.ready { $ burst; }", "$ attack:2, charge;"]},
+    // KQM 과반: E → 대시, 2타+강공격 → 대시. +3.0% / -0.9%
+    kamisatoayaka: {"step": ["if .$.skill.ready { $ skill, dash; }", "if .$.burst.ready { $ burst; }", "$ attack:2, charge, dash;"]},
+    // KQM 과반: 4타 → 강공격 5연타(아라타키 참치베기). +7.0% / -0.4%
+    aratakiitto: {"step": ["if .$.burst.ready { $ attack, burst[prestack=1]; }", "if .$.skill.ready { $ skill; }", "$ attack:4, charge:5;"]},
+    // KQM 과반: 원소폭발 중 2타 → 걷기 캔슬. +3.4% / +5.2%
+    sangonomiyakokomi: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:2, walk;"]},
+    // KQM 과반: E → 원소폭발 → (4타·대시)×4. +3.7% / +16.9% / +6.6%
+    raidenshogun: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst, attack:4, dash, attack:4, dash, attack:4, dash, attack:4, dash; }", "$ attack;"]},
+    // E → 원소폭발 → 4타. +22.0% / +14.6%
+    kaveh: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"]},
+    // 특성: 달 변환 모드에서 4타째 추가 피해 → 4타 반복. +21.5% / +0.6%
+    zibai: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"]},
+    // 특성: 원소폭발(비콘 3) → 홀드 E(과열) → 비콘이 있으면 융합 폭발. +7.3% / +16.7%
+    mitya: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "if .$.overload && .$.beacons > 0 { $ charge; } else { $ attack; }"]},
+    // KQM 과반·특성: E 뒤 생명의 계약이 가득이면 스킬 돌진, 아니면 사격. +5.6% / +0.1% / -3.9% / +2.3% / +0.7%
+    clorinde: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready && .$.status.clorinde-night-watch == 0 { $ skill; }", "if .$.status.clorinde-night-watch > 0 && .$.bolratio >= 1 { $ skill; } else { $ attack; }"]},
+    // KQM 과반: 2타 → 강공격. +5.3% / +3.0%
+    lynette: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:2, charge;"]},
+    // KQM 과반: 3타 → 강공격 → 점프 캔슬 (한운 원소폭발 중에는 대시). +10.7% / -1.9% / +0.5% / +3.4%
+    wriothesley: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump; }"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
   const DEF_SUPPORT = ['if .$.skill.ready { $ skill; }', Q];
   const DEF_STEP = ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack;'];
 
