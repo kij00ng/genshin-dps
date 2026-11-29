@@ -900,7 +900,10 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       raidenshogun: { support: ["if .$.skill.ready { $ skill; }", Q] },
       razor: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3, dash;"] },
       rosaria: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
-      sandrone: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ charge[frames=120];"], support: ["if .$.skill.ready { $ skill; }", Q] },
+      // 산드로네 메인 (2026-11-29): E로 해독력을 낮추고 바로 강공격(빔 전부) × 3, 강공격 뒤 원소폭발이 있으면 사용.
+      //   강공격을 2초 고정으로 반복하던 블록보다 산드로네·야에·오데트·미탸 +15.9%, 산드로네·오데트·미탸·발레리 +17.8%.
+      //   빔 수: 0돌 3발(최대), 1~5돌 4발(6발보다 C1 +10%·C4 +4%), 6돌 6발(4발보다 +2%)
+      sandrone: { step: ["if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.burst.ready { $ burst; }"], reps: 3, support: ["if .$.skill.ready { $ skill; }", Q] },
       sangonomiyakokomi: { support: ["if .$.skill.ready { $ skill; }", Q] },
       sayu: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=600]; }", "$ attack:2;"], support: ["if .$.skill.ready { $ skill[short_hold=1]; }", Q] },
       sethos: { support: ["if .$.skill.ready { $ skill; }", Q] },
@@ -966,8 +969,17 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     }
     return out;
   }
+  // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
   function driverLines(k, fieldSec) {
     const step = sub(block(k).step || DEF_STEP, k);
+    const reps = block(k).reps;
+    if (reps) return [
+      `let i = 0;`,
+      `while i < ${reps} {`,
+      ...step.map(l => '  ' + l),
+      `  i = i + 1;`,
+      `}`,
+    ];
     return [
       `let t = f();`,
       `while f() - t < ${Math.round(fieldSec * 60)} {`,
@@ -987,7 +999,7 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       L.push(`  # ${team[i].ko || team[i].gc}`);
       supportLines(team[i].gc, n, team[d].gc).forEach(l => L.push('  ' + l));
     });
-    L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${opt.field}초)`);
+    L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
     driverLines(team[d].gc, opt.field).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
