@@ -336,8 +336,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
           + `if .${gc}.skill.ready { ${who} ${list.map((x, j) => j === k ? x.replace(/:\d+$/, '') : x).join(', ')}; }${before ? ` else { ${who} ${before}; }` : ''}`;
       });
     }
-    // 호두 0돌: KQM 설정은 대부분 1돌(혈매향 중 강공격 스태미나 없음) 기준으로 "강공격 → 대시"를 반복해 0돌은 스태미나가 바닥나
-    // 끝없이 기다린다 (예: 피슬·호두·수크로스·행추 292초 → 210초). 0돌 표준인 점프 캔슬로 바꾼다
+    // 호두 0단계: KQM 설정은 대부분 1단계(혈매향 중 강공격 스태미나 없음) 기준으로 "강공격 → 대시"를 반복해 0단계는 스태미나가 바닥나
+    // 끝없이 기다린다 (예: 피슬·호두·수크로스·행추 292초 → 210초). 0단계 표준인 점프 캔슬로 바꾼다
     { const ht = members.find(m => m.gc === 'hutao'), kc = opt.kqBuildCons || {};
       if (ht && ht.cons < 1 && (kc.hutao || 0) >= 1)
         t = t.replace(/(^|[;{}\n]\s*)([a-z0-9_]+)(\s+[^;{}]*);/g, (all, pre, who, acts) =>
@@ -585,8 +585,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     eula:              { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack;'], field: 12 },
     kamisatoayaka:     { step: ['if .$.skill.ready { $ skill; }', 'if .$.burst.ready { $ burst; }', '$ dash, attack:3, charge;'], field: 10 },
     // 방랑자: 바람 상태에서 A4(바람 화살)가 준비되면 대시로 쏘고, 아니면 일반 1~2타 + 강공격. 포인트가 거의 다 떨어지면
-    // 원소폭발(없으면 스킬 재입력)로 내려온다. 1돌(화살 피해 35→60%)·6돌을 제대로 쓰려면 이 대시가 필요하다.
-    // 예전 블록(스킬 → 강공격 10회)은 1돌이 0돌보다 낮았다 (43.9k → 37.0k). 이 블록: 53.3k / 56.3k / 57.6k(2돌) / 81.4k(6돌)
+    // 원소폭발(없으면 스킬 재입력)로 내려온다. 1단계(화살 피해 35→60%)·6단계를 제대로 쓰려면 이 대시가 필요하다.
+    // 예전 블록(스킬 → 강공격 10회)은 1단계가 0단계보다 낮았다 (43.9k → 37.0k). 이 블록: 53.3k / 56.3k / 57.6k(2단계) / 81.4k(6단계)
     wanderer:          { step: ['if .$.skill.ready { $ skill; while .$.skydweller-points > 3 && f() - t < 900 { if .$.mods.wanderer-a4 { $ dash; } else if .$.normal < 2 { $ attack; } else { $ charge; } } if .$.burst.ready { $ burst; } else { $ skill; } }',
                                  'if .$.burst.ready { $ burst; }', '$ attack;'], field: 10,
                          // 서포터: 원소폭발을 못 쓰면 스킬을 다시 눌러 바로 내려온다 (안 그러면 바람 포인트가 다 떨어질 때까지 10초를 그냥 보냄, +16%)
@@ -902,7 +902,7 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       rosaria: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       // 산드로네 메인 (2026-11-29): E로 해독력을 낮추고 바로 강공격(빔 전부) × 3, 강공격 뒤 원소폭발이 있으면 사용.
       //   강공격을 2초 고정으로 반복하던 블록보다 산드로네·야에·오데트·미탸 +15.9%, 산드로네·오데트·미탸·발레리 +17.8%.
-      //   빔 수: 0돌 3발(최대), 1~5돌 4발(6발보다 C1 +10%·C4 +4%), 6돌 6발(4발보다 +2%)
+      //   빔 수: 0단계 3발(최대), 1~5단계 4발(6발보다 1단계 +10%·4단계 +4%), 6단계 6발(4발보다 +2%)
       sandrone: { step: ["if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.burst.ready { $ burst; }"], reps: 3, support: ["if .$.skill.ready { $ skill; }", Q] },
       sangonomiyakokomi: { support: ["if .$.skill.ready { $ skill; }", Q] },
       sayu: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=600]; }", "$ attack:2;"], support: ["if .$.skill.ready { $ skill[short_hold=1]; }", Q] },
@@ -1136,7 +1136,7 @@ while 1 {
   if .kaedeharakazuha.burst.ready { kaedeharakazuha burst; }
   zhongli skill[hold=1];
   if .neuvillette.skill.ready { neuvillette skill; }
-  # 강공격 3회, 그 사이 원소폭발이 준비되는 대로 사용 (6돌도 같은 순서가 더 높게 나옴: 한 번 길게 쏘는 방식보다 약 +13%)
+  # 강공격 3회, 그 사이 원소폭발이 준비되는 대로 사용 (6단계도 같은 순서가 더 높게 나옴: 한 번 길게 쏘는 방식보다 약 +13%)
   let j = 0;
   while j < 3 {
     if .neuvillette.burst.ready { neuvillette burst; }
@@ -1706,7 +1706,7 @@ function newMember(gc) {
     mains: { sands: scale === 'hp' ? 'hp%' : scale === 'def' ? 'def%' : scale === 'em' ? 'em' : 'atk%',
       goblet: scale === 'em' ? 'em' : (c.ele ? c.ele + '%' : 'phys%'), circlet: 'cr' },
     talents: { na: 10, skill: 10, burst: 10 }, cons: c.rarity === 4 ? 6 : 0, subs: null, subsSrc: 'default' };
-  // 운명의 자리 기본: 4성 6돌, 5성 명함 (KQM 표준 — KQM DB 로테이션도 이 전제로 짜여 있음)
+  // 운명의 자리 기본: 4성 6단계, 5성 0단계 (KQM 표준 — KQM DB 로테이션도 이 전제로 짜여 있음)
   // KQM DB 설정에서 이 캐릭터가 가장 많이 쓴 성유물 세트·주옵션 (각각 5개 이상 쓰인 경우만)
   const d = typeof DEFS !== 'undefined' ? DEFS[gc] : null;
   if (d) {
@@ -2178,7 +2178,7 @@ function kqmInfo(k) {
     제출 당시 DPS <b>${fmt(k.dps)}</b>${k.kdur ? ` · 로테이션 ${k.kdur}초` : ''} (제출자의 장비 기준이라 지금 장비와 다를 수 있음) ·
     <a href="https://gcsim.app/sh/${esc(k.share)}" target="_blank" rel="noopener">원본 보기</a>
     ${(() => { const diff = k.builds.map(b => { const m = state.members.find(x => x.gc === b.gc); if (!m || !CH[b.gc]) return null;
-        const p = []; if (b.cons !== m.cons) p.push(b.cons ? b.cons + '돌' : '명함');
+        const p = []; if (b.cons !== m.cons) p.push(b.cons + '단계');
         if (b.weapon && b.weapon !== m.weapon && WP[b.weapon]) p.push(WP[b.weapon].ko + ' ' + (b.refine || 1) + '재련');
         return p.length ? `${CH[b.gc].ko} ${p.join(' ')}` : null; }).filter(Boolean);
       return diff.length ? `<br>제출자 설정과 다른 점: <b>${esc(diff.join(' · '))}</b> — 로테이션이 이것을 전제로 짜였을 수 있습니다.` : ''; })()}
@@ -2334,7 +2334,7 @@ function memberCard(m, i, res, asm) {
         .sort((a, b) => a.ko.localeCompare(b.ko, 'ko'));
         return g.length ? `<optgroup label="${r}성">${g.map(w => `<option value="${w.gc}" ${w.gc === m.weapon ? 'selected' : ''}>${esc(w.ko)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`)}
       ${f('재련', `<select onchange="setM(${i},'refine',+this.value)">${range(1, 5).map(r => `<option value="${r}" ${r === m.refine ? 'selected' : ''}>${r}단계</option>`).join('')}</select>`)}
-      ${f('운명의 자리', `<select onchange="setM(${i},'cons',+this.value)">${range(0, 6).map(n => `<option value="${n}" ${n === m.cons ? 'selected' : ''}>${n === 0 ? '명함' : n + '돌'}</option>`).join('')}</select>`)}
+      ${f('운명의 자리', `<select onchange="setM(${i},'cons',+this.value)">${range(0, 6).map(n => `<option value="${n}" ${n === m.cons ? 'selected' : ''}>${n}단계</option>`).join('')}</select>`)}
       ${f('성유물', `<select onchange="setSetChoice(${i},this.value)">${setChoiceOpts(m, c)}</select>`)}
       ${f('시간의 모래', `<select onchange="setMain(${i},'sands',this.value)">${opt(SANDS, m.mains.sands)}</select>`)}
       ${f('공간의 성배', `<select onchange="setMain(${i},'goblet',this.value)">${opt(goblets, m.mains.goblet)}</select>`)}
@@ -2721,7 +2721,7 @@ window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
     '운명의 자리 효과는 gcsim이 모두 계산합니다. 윗 단계는 아랫 단계와 똑같이 칠 수도 있으므로, 더 낮게 나오면 손해가 아니라 <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>으로 보고 증감을 0%로 표시합니다. ' + rankSub(),
-    [['단계', x => x.n === 0 ? '명함' : x.n + '돌']], { monotone: true, altRotation: true, kind: 'cons' });
+    [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons' });
 };
 window.showDetail = (i) => {
   const r = last.res; if (!r) return;
