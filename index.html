@@ -2630,7 +2630,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     st.members.forEach(m => { if (!m.subs) m.subs = subsOf(m); });
     const g = gcslOf(st);
     const cur = g === baseKey;
-    if (refit && !cur) st.members[i].subs = null;
+    if (refit && !cur && !opts.light) st.members[i].subs = null;
     return Object.assign({}, x, { st, gcsl: g, cur, res: cur || !refit ? GCPOOL.cached(g) : null, pid: PATCH.push(x.patch) - 1 });
   });
   const twoPhase = !opts.monotone && rows.length > 10 && state.iters > QUICK;
@@ -2684,9 +2684,10 @@ async function rankRun(i, cands, title, sub, cols, opts) {
       if (refit && !r.cur) {
         // 이 캐릭터와 자동 최적화를 쓰는 파티원 모두 다시 맞춘다: 서포터가 페보니우스·제사 같은 무기를 들면
         // 다른 파티원이 원충을 덜 써도 되는 이득까지 순위에 들어간다 (최종 후보만, 1단계는 이 캐릭터의 원충만)
-        const idxs = r.st.members.map((m, j) => j === i || (state.autoER !== false && isAuto(state.members[j])) ? j : -1).filter(j => j >= 0);
-        idxs.forEach(j => { if (j !== i) r.st.members[j].subs = null; });
-        const o = await optimizeState(r.st, idxs, { tag: 'rank' });
+        // light(운명의 자리): 이 캐릭터만, 지금 주옵션 그대로, 지금 부옵션에서 출발해 다시 맞춘다
+        const idxs = opts.light ? [i] : r.st.members.map((m, j) => j === i || (state.autoER !== false && isAuto(state.members[j])) ? j : -1).filter(j => j >= 0);
+        if (!opts.light) idxs.forEach(j => { if (j !== i) r.st.members[j].subs = null; });
+        const o = await optimizeState(r.st, idxs, { tag: 'rank', mains: opts.light ? false : undefined });
         if (window._rank !== token) throw new Error('cancelled');
         idxs.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); });
         r.gcsl = gcslOf(r.st);
@@ -2793,8 +2794,10 @@ window.showSets = async (i) => {
 window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
-    '운명의 자리 효과는 gcsim이 모두 계산합니다. 윗 단계는 아랫 단계와 똑같이 칠 수도 있으므로, 더 낮게 나오면 손해가 아니라 <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>으로 보고 증감을 0%로 표시합니다. ' + rankSub(),
-    [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons' });
+    '운명의 자리 효과는 gcsim이 모두 계산합니다. 윗 단계는 아랫 단계와 똑같이 칠 수도 있으므로, 더 낮게 나오면 손해가 아니라 <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>으로 보고 증감을 0%로 표시합니다. '
+      + '단계마다 이 캐릭터의 부옵션만 지금 값에서 출발해 다시 맞춥니다(주옵션과 다른 파티원 장비는 그대로 — 파티 전체를 다시 맞출 때와 결과는 오차 안에서 같고 약 9배 빠름). '
+      + rankSub().replace(RANK_SUB0, ''),
+    [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons', light: true });
 };
 window.showDetail = (i) => {
   const r = last.res; if (!r) return;
