@@ -680,9 +680,9 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       //   베스나: 원소폭발(검기 30) → 스킬(검기 60) → 바람검, 바람 무장 중 일반 공격으로 바람깃 검기를 모은다. 강공격만 쓰면 -10%
       vesna:      { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack;'], field: 12 },
       // 미탸·발레리 (2026-11-29, 프레임·캔슬·입자 모두 직접 녹화 영상에서 측정):
-      //   미탸 메인: 원소폭발(비콘 3) → 홀드 E(과열 융합로) → 비콘이 있으면 융합 폭발(특수 강공격), 없으면 일반 공격. 서브: 짧은 E(안정 융합로)
+      //   미탸 메인: 원소폭발(비콘 3) → 홀드 E(과열 융합로) → 비콘이 있으면 융합 폭발(특수 강공격), 없으면 일반 공격. 서브: 짧은 E(안정 융합로)만, 원소폭발 안 씀
       //   발레리: 스킬(대포 에너지 40) → 바로 강공격(박격포, 공격 지령 15스택) → 원소폭발. 박격포를 빼면 -6%
-      mitya:      { support: ['if .$.skill.ready { $ skill; }', Q], order: 3,
+      mitya:      { support: ['if .$.skill.ready { $ skill; }'], order: 3,
                     step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill[hold=1]; }',
                            'if .$.overload && .$.beacons > 0 { $ charge; } else { $ attack; }'], field: 12 },
       valeriy:    { support: ['if .$.skill.ready { $ skill, charge; }', Q], order: 1,
@@ -883,7 +883,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       lyney: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim;"], support: ["if .$.skill.ready { $ skill; }", Q, "$ aim;"] },
       mavuika: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "if .$.nightsoul.state { $ charge:2, dash; } else { $ attack; }"] },
       mika: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:4;"], support: [Q, "if .$.skill.ready { $ skill[hold=1]; }"] },
-      mitya: { support: ["if .$.skill.ready { $ skill; }", Q] },
+      // 미탸 서브: 짧은 E(안정 융합로)만. 원소폭발을 빼면 산드로네·야에·오데트 +1.3%, 로엔·야에·오데트 +1.6% (2026-11-29, v24 엔진)
+      mitya: { support: ["if .$.skill.ready { $ skill; }"] },
       mona: { support: ["if .$.skill.ready { $ skill; }", Q, "$ charge;"] },
       mualani: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack;"], support: ["if .$.skill.ready { $ skill, attack; }", Q] },
       nahida: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3, charge;"], support: ["if .$.skill.ready { $ skill, attack, charge; }", Q] },
@@ -955,12 +956,13 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       `if .${k}.burst.ready { ${k} burst${after ? ', ' + after : ''}; }`,
     ];
   }
-  function supportLines(k, v) {
+  // 서포터 블록 안의 @ 는 메인 딜러 키로 바뀐다 (예: 오데트가 메인 딜러의 스킬 쿨타임을 보고 원소폭발을 쓸지 정함)
+  function supportLines(k, v, drv) {
     let lines = (block(k).support || DEF_SUPPORT).slice();
     const out = [];
     for (const l of lines) {
       if (l.startsWith(Q)) out.push(...burstLines(k, v, l.slice(Q.length)));
-      else out.push(...sub([l], k));
+      else out.push(...sub([l], k).map(x => x.split('@').join(drv)));
     }
     return out;
   }
@@ -983,7 +985,7 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     const L = [`active ${first};`, 'while 1 {'];
     sup.forEach((i, n) => {
       L.push(`  # ${team[i].ko || team[i].gc}`);
-      supportLines(team[i].gc, n).forEach(l => L.push('  ' + l));
+      supportLines(team[i].gc, n, team[d].gc).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${opt.field}초)`);
     driverLines(team[d].gc, opt.field).forEach(l => L.push('  ' + l));
