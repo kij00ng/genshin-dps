@@ -2529,7 +2529,8 @@ const QUICK = 20;
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 3;   // 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단
+  const VER = 4;   // 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+                  // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
   const localDoc = p => ({ get: async () => { const v = await LOCALDB.get('ranks', p); return { exists: v != null, data: () => v }; },
@@ -2608,6 +2609,11 @@ window.rerank = () => { const a = window._rankArgs; if (a) rankRun(a[0], a[1], a
 async function rankRun(i, cands, title, sub, cols, opts) {
   opts = opts || {};
   window._rankArgs = [i, cands, title, sub, cols, opts];
+  // 다시 맞추는 범위: warm = 파티 전체 주·부옵션을 지금 값에서 출발해 다시 맞춤 (무기·성유물),
+  //   light = 이 캐릭터 부옵션만, 지금 값에서 출발, 주옵션 그대로 (운명의 자리),
+  //   full = 파티 전체를 기본값부터 (예전 방식: 현재 줄은 다시 맞추지 않아 다른 후보가 약 5% 높게 나왔다),
+  //   semi = 이 캐릭터 주·부옵션 + 다른 파티원은 원충만 (5배 빠르지만 원충이 빠듯한 파티에서 최대 7% 낮게 나와 쓰지 않음)
+  const mode = opts.mode || (opts.light ? 'light' : 'warm');
   approveCalc();   // 순위를 여는 것은 지금 설정으로 계산하겠다는 뜻
   const token = {}; window._rank = token;
   GCPOOL.cancelQueued('rank');
@@ -2630,7 +2636,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     st.members.forEach(m => { if (!m.subs) m.subs = subsOf(m); });
     const g = gcslOf(st);
     const cur = g === baseKey;
-    if (refit && !cur && !opts.light) st.members[i].subs = null;
+    if (refit && !cur && mode === 'full') st.members[i].subs = null;
     return Object.assign({}, x, { st, gcsl: g, cur, res: cur || !refit ? GCPOOL.cached(g) : null, pid: PATCH.push(x.patch) - 1 });
   });
   const twoPhase = !opts.monotone && rows.length > 10 && state.iters > QUICK;
@@ -2684,14 +2690,22 @@ async function rankRun(i, cands, title, sub, cols, opts) {
       if (refit && !r.cur) {
         // 이 캐릭터와 자동 최적화를 쓰는 파티원 모두 다시 맞춘다: 서포터가 페보니우스·제사 같은 무기를 들면
         // 다른 파티원이 원충을 덜 써도 되는 이득까지 순위에 들어간다 (최종 후보만, 1단계는 이 캐릭터의 원충만)
-        // light(운명의 자리): 이 캐릭터만, 지금 주옵션 그대로, 지금 부옵션에서 출발해 다시 맞춘다
-        const idxs = opts.light ? [i] : r.st.members.map((m, j) => j === i || (state.autoER !== false && isAuto(state.members[j])) ? j : -1).filter(j => j >= 0);
-        if (!opts.light) idxs.forEach(j => { if (j !== i) r.st.members[j].subs = null; });
-        const o = await optimizeState(r.st, idxs, { tag: 'rank', mains: opts.light ? false : undefined });
+        const team = r.st.members.map((m, j) => j !== i && state.autoER !== false && isAuto(state.members[j]) ? j : -1).filter(j => j >= 0);
+        const idxs = mode === 'full' || mode === 'warm' ? [i, ...team].sort() : [i];
+        if (mode === 'full') team.forEach(j => { r.st.members[j].subs = null; });
+        const o = await optimizeState(r.st, idxs, { tag: 'rank', mains: mode === 'light' ? false : undefined });
         if (window._rank !== token) throw new Error('cancelled');
         idxs.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); });
+        if (mode === 'semi' && team.length) {
+          // 다른 파티원은 원충만 다시 맞춘다 (원충 무기가 파티원 원충 부담을 줄이는 이득은 그대로 반영)
+          const o2 = await optimizeState(r.st, team, { erOnly: true, tag: 'rank' });
+          if (window._rank !== token) throw new Error('cancelled');
+          team.forEach(j => { r.st.members[j].subs = o2.subs[j]; });
+        }
+        const idxsAll = mode === 'light' ? [i] : [i, ...team];
+        // warm = 파티 전체 주·부옵션을 지금 값에서 출발해 다시 맞춘다
         r.gcsl = gcslOf(r.st);
-        r.team = idxs.filter(j => j !== i).map(j => ({ j, mains: clone(r.st.members[j].mains), subs: clone(r.st.members[j].subs) }));
+        r.team = idxsAll.filter(j => j !== i).map(j => ({ j, mains: clone(r.st.members[j].mains), subs: clone(r.st.members[j].subs) }));
         PATCH[r.pid] = Object.assign({}, r.patch, { mains: clone(r.st.members[i].mains), subs: clone(r.st.members[i].subs), subsSrc: 'auto', __team: r.team });
       }
       const v = await (r.cur ? GCPOOL.run(r.gcsl, state.iters) : GCPOOL.runOne(r.gcsl, state.iters, 'rank'));
@@ -2759,7 +2773,7 @@ window.applyPatch = (i, pid) => {
   if (state.autoER !== false && !state.members.some(x => x.subsSrc === 'default')) state.autoSig = optSig(state);
   closeModal(); approveCalc(); render();
 };
-const RANK_SUB0 = '후보마다 이 캐릭터의 주옵션·부옵션을 다시 맞춘 뒤 비교합니다(원충은 원소폭발을 기다리지 않을 만큼, 나머지는 시뮬레이션으로 잰 스탯 가치대로). 최종 후보는 자동 최적화를 쓰는 파티원도 함께 다시 맞춰, 원충 무기가 파티원의 원충 부담을 줄이는 이득까지 반영합니다. ';
+const RANK_SUB0 = '후보마다 지금 장비에서 출발해 이 캐릭터의 주옵션·부옵션을 다시 맞춘 뒤 비교합니다(원충은 원소폭발을 기다리지 않을 만큼, 나머지는 시뮬레이션으로 잰 스탯 가치대로). 최종 후보는 자동 최적화를 쓰는 파티원도 함께 다시 맞춰, 원충 무기가 파티원의 원충 부담을 줄이는 이득까지 반영합니다. ';
 let SEEDED = false;
 GCPOOL.caps && setTimeout(() => GCPOOL.caps().then(c => { SEEDED = !!c.seed; }).catch(() => {}), 0);
 const rankSub = () => RANK_SUB0 + (SEEDED
