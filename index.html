@@ -1117,6 +1117,15 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     yoimiya: {"support": ["if .$.skill.ready { $ skill, attack; }", "$ attack:2;", "#Q#"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
+  // ---- 메인 딜러 블록: 행동 대기 수정 (2026-11-30) ----
+  //   전체 점검에서 타르탈리아가 스킬 쿨타임을 24초, 콜롬비나가 스태미나를 24초 기다렸다.
+  Object.entries({
+    // 근접 E는 쓸 수 있을 때만 (아니면 원소폭발·일반 공격으로 넘어감). 기존 블록 대비 +28% / +8% / +45%(대기하던 파티)
+    tartaglia: {"step": ["if .$.skill.ready { $ skill, attack:2, charge, dash, attack:2, charge, dash, attack:2, charge, dash, attack:2, charge, dash; if .$.burst.ready { $ burst; } $ walk, skill; } else { if .$.burst.ready { $ burst; } $ attack:3; }"], "reps": 1},
+    // 스태미나 50 이상일 때만 강공격·대시, 아니면 일반 3타. KQM 파티 -0.6% / -0.2% / -0.2%, 대기하던 파티 +4.2%
+    columbina: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .stam >= 50 { $ attack, charge, dash; } else { $ attack:3; }"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
   const DEF_SUPPORT = ['if .$.skill.ready { $ skill; }', Q];
   const DEF_STEP = ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack;'];
 
