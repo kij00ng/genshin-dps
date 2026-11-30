@@ -1134,6 +1134,11 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     // 이파: 1돌파 특성(파티 반응 피해 증가)은 밤혼 상태에서만 켜진다 → E로 밤혼 진입 → 강공격 → 원소폭발 → E로 내림 (KQM 패턴).
     //   원소폭발만 쓰던 블록 대비 +14.7% (E만 넣고 내리지 않으면 교체를 못 해 -32%)
     ifa: {"support": ["if .$.skill.ready { $ skill, charge; }", "#Q#", "if .$.nightsoul.state { $ skill; }"]},
+    // 미탸 (2026-12-01): E를 다시 쓰면 기존 안정 융합로가 들고 있던 비콘을 모두 터뜨린다(인게임 18.8만·22.2만 한 방).
+    //   사이클(약 17.5초)이 E 쿨타임(18초)보다 짧아 E가 두 사이클에 한 번만 나가던 것을, 최대 3초 기다려 매 사이클 쓰게 하고,
+    //   오데트보다 먼저 쓰게 한다(사용자 영상 순서). 산드로네·보댜니차·오데트 +6.7%, 산드로네·발레리·오데트 +1.5%,
+    //   발레리·푸리나·오데트 +5.7%, 발레리·야에·오데트 +2.3%
+    mitya: {"support": ["let wm = 0; while .$.skill.ready == 0 && .$.skill.cd <= 180 && wm < 31 { wait(6); wm = wm + 1; }", "if .$.skill.ready { $ skill; }"], order: 2.5},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   const DEF_SUPPORT = ['if .$.skill.ready { $ skill; }', Q];
