@@ -2280,7 +2280,7 @@ function render() {
   const view = curView();
   const hero = h.slice(0, iCards), party = h.slice(iCards, iSum), summary = h.slice(iSum, iRot), rotSec = h.slice(iRot, iCfg), cfg = h.slice(iCfg);
   document.getElementById('app').innerHTML = hero
-    + (view === 'rotation' ? summary + rotSec : view === 'calc' ? cfg + footer() : party);
+    + (view === 'rotation' ? rotSec : view === 'calc' ? cfg + footer() : party);
   fitCards();
 }
 /* 파티 화면: 카드 4개가 창 아래 끝까지 채우게 늘린다 (창이 작아 카드 내용이 더 크면 늘리지 않고 스크롤) */
