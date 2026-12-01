@@ -207,8 +207,12 @@ tbody tr:hover{background:var(--hover)}
 @media(max-width:720px){.tlrow>label{width:110px;font-size:10px}}
 .mini-btn{font:inherit;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx);cursor:pointer;white-space:nowrap}
 .mini-btn:hover{background:var(--miniHover)}
-.cfg{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}
-.cfg .row span{white-space:nowrap}
+.cfg{display:block}
+.cfg .row{margin:8px 0 0}
+.cfg input[type=number]{flex:none;width:90px}
+.cfg .unit{font-size:11px;color:var(--tx3);white-space:nowrap}
+.cfg .hint{font-size:11px;color:var(--tx3);line-height:1.55;margin:2px 0 0 104px}
+@media(max-width:560px){.cfg .hint{margin-left:64px}}
 .h2s{font-size:12px;color:var(--tx3);font-weight:400;margin-left:4px}
 .card h3 select{flex:1;background:var(--panel2);border-color:var(--line);padding-left:6px;color:var(--tx)}
 .card h3 select:hover{border-color:var(--acc)}
@@ -2183,13 +2187,13 @@ function render() {
     const rx = res.reactions || {};
     const rxs = Object.entries(rx).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(rxKo(k))} <b>${v.toFixed(1)}회</b>`).join(' · ');
     h += `<section><h2>시뮬레이션 요약 <span class="h2s">${dur.toFixed(isFinite_(rot.text) ? 1 : 0)}초 · ${res.iterations}회 평균</span></h2><div class="panel">
-      <table><thead><tr><th>캐릭터</th><th class="n">DPS</th><th class="n">비중</th><th class="n">필드 시간</th><th class="n">원소전투 스킬</th><th class="n">원소폭발</th><th class="n">사이클 기준</th><th></th></tr></thead><tbody>
+      <table><thead><tr><th>캐릭터</th><th class="n">DPS</th><th class="n">비중</th><th class="n">필드 시간</th><th class="n">원소전투 스킬</th><th class="n">원소폭발</th><th class="n" title="에너지가 충분했다면 같은 로테이션에서 쓸 수 있었던 원소폭발 횟수">원소폭발 목표</th><th></th></tr></thead><tbody>
       ${state.members.map((m, i) => { const want = ign ? ign.bursts[i] : null, short = want != null && want - res.bursts[i] > 0.3;
         return `<tr><td>${CH[m.gc].ko}</td><td class="n">${fmt(res.per[i])}</td><td class="n">${pc(res.per[i] / res.dps)}</td>
         <td class="n">${(res.fieldTime[i] || 0).toFixed(1)}초</td><td class="n">${res.skills[i].toFixed(1)}회</td><td class="n">${res.bursts[i].toFixed(1)}회</td>
         <td class="n">${want != null ? (isNaN(want) ? '<span title="원소폭발이 원소 에너지가 아니라 자기 자원을 씁니다">—</span>' : want.toFixed(1) + '회') : '…'}</td><td>${short ? '<span class="tag" style="color:var(--warn);border-color:var(--warn)">원충 부족</span>' : ''}</td></tr>`; }).join('')}
       </tbody></table>
-      ${res.duration >= 299 && isFinite_(rot.text) ? `<div class="note" style="color:var(--warn)">로테이션이 300초 안에 끝나지 않아 300초에서 끊었습니다. 어떤 조건(예: 특정 무기·운명의 자리 효과를 기다리는 반복문)이 이 장비에서 충족되지 않는 것 같습니다. 로테이션을 직접 편집해 보세요.</div>` : ''}
+      ${res.duration >= 299 && isFinite_(rot.text) ? `<div class="note" style="color:var(--warn)">로테이션이 300초 안에 끝나지 않아 300초에서 멈췄습니다. 로테이션이 기다리는 조건(예: 특정 무기나 운명의 자리 효과)이 지금 장비에서는 채워지지 않는 것 같습니다. 로테이션을 직접 편집해 보세요.</div>` : ''}
       ${(() => { if (!ign || !ign.dps) return '';
         // 원충 부족은 "에너지가 충분했다면 파티 DPS가 3% 넘게 높았을 때"만 표시한다 (원소폭발이 빠져도 DPS 차이가 작으면 숨김).
         // 비교 대상은 에너지를 무시하고 같은 로테이션을 돌린 결과. 스커크·마비카처럼 원소폭발이 자기 자원인 캐릭터가 있으면
@@ -2204,17 +2208,17 @@ function render() {
         const full = short.filter(m => m.subs && (m.subs.er || 0) >= GC3.liquidCaps(m).er);
         const sw = full.filter(m => m.mains.sands !== 'er');
         return `<div class="note" style="color:var(--warn)">원충 부족${info ? `: ${info}` : ''} —
-          원소폭발을 다 쓸 만큼 에너지가 있었다면 ${resBurst ? '파티 DPS가 더 높았습니다' : `파티 DPS가 약 <b>${sign(gain)}</b> 높았습니다`}${longer ? ` (로테이션도 ${(res.duration - ign.duration).toFixed(1)}초 짧아짐)` : ''}.
-          ${state.autoER === false ? '<a href="#calc">계산 조건</a>의 <b>자동 최적화</b>를 켜면 계산할 때 원충을 사이클에 맞춰 채웁니다.'
-            : full.length ? `부옵션 원충이 이미 최대라 부옵션만으로는 모자랍니다. 시간의 모래나 무기를 원충으로 바꿔 보세요.
+          원소폭발을 모두 쓸 만큼 에너지가 있었다면 ${resBurst ? '파티 DPS가 더 높았을 것입니다' : `파티 DPS가 약 <b>${sign(gain)}</b> 높았을 것입니다`}${longer ? `(로테이션도 ${(res.duration - ign.duration).toFixed(1)}초 짧아짐)` : ''}.
+          ${state.autoER === false ? '<a href="#calc">계산 조건</a>에서 <b>자동 최적화</b>를 켜면 원충을 사이클에 맞게 채워서 계산합니다.'
+            : full.length ? `부옵션 원충이 이미 최대라서 부옵션만으로는 모자랍니다. 시간의 모래나 무기를 원충으로 바꿔 보세요.
               ${sw.length ? `<button class="mini-btn" onclick="erSands()">${sw.map(m => CH[m.gc].ko).join(', ')} 시간의 모래를 원충으로</button>` : ''}`
-            : short.length && short.every(m => m.subsSrc === 'auto') ? '부옵션 원충을 더 넣으면 원소폭발은 늘지만 파티 DPS는 오히려 낮아져서 이 정도로 맞췄습니다. 시간의 모래나 무기를 원충으로 바꾸면 나아질 수 있습니다.'
+            : short.length && short.every(m => m.subsSrc === 'auto') ? '부옵션 원충을 더 넣으면 원소폭발은 늘지만 파티 DPS가 오히려 낮아져서 이만큼만 넣었습니다. 시간의 모래나 무기를 원충으로 바꾸면 나아질 수 있습니다.'
             : '시간의 모래나 무기를 원충으로 바꿔 보세요.'}</div>`; })()}
       ${(() => { const w = []; state.members.forEach((m, i) => { const f = res.failed && res.failed[i]; if (!f) return;
           if (f.stamina >= 1) w.push(`${CH[m.gc].ko} 스태미나 부족 ${f.stamina.toFixed(1)}초`);
           if (f.skill >= 1) w.push(`${CH[m.gc].ko} 원소전투 스킬 쿨타임 ${f.skill.toFixed(1)}초`);
           if (f.burst >= 1) w.push(`${CH[m.gc].ko} 원소폭발 쿨타임 ${f.burst.toFixed(1)}초`); });
-        return w.length ? `<div class="note" style="color:var(--warn)">행동 대기: ${w.join(' · ')} — 로테이션이 다른 운명의 자리나 장비를 전제로 짜였을 수 있습니다${rot.kind === 'kqm' ? ' (<a href="#rotation">로테이션</a> 화면의 제출자 설정 참고)' : ''}.${rot.kind === 'kqm' && !state.adaptLow ? ' <button class="mini-btn" onclick="state.adaptLow=true;render()">낮은 돌파용으로 고쳐 보기</button>' : ''}${rot.kind === 'kqm' ? ' <button class="mini-btn" onclick="setRotMode(\'assemble\')">자동 조립 로테이션으로 보기</button>' : ''}</div>` : ''; })()}
+        return w.length ? `<div class="note" style="color:var(--warn)">행동을 못 하고 기다린 시간: ${w.join(' · ')}. 로테이션이 다른 운명의 자리나 장비에 맞춰 짜여 있을 수 있습니다${rot.kind === 'kqm' ? '(아래 로테이션 설명의 "올린 사람과 다른 점" 참고)' : ''}.${rot.kind === 'kqm' && !state.adaptLow ? ' <button class="mini-btn" onclick="state.adaptLow=true;render()">낮은 운명의 자리에 맞게 고치기</button>' : ''}${rot.kind === 'kqm' ? ' <button class="mini-btn" onclick="setRotMode(\'assemble\')">자동 조립 로테이션으로 보기</button>' : ''}</div>` : ''; })()}
       ${rxs ? `<div class="note">원소 반응: ${rxs}</div>` : ''}
     </div></section>`;
   }
@@ -2222,7 +2226,7 @@ function render() {
   // 로테이션
   const iRot = h.length;
   const pre = ROT.presetFor(state.members.map(m => m.gc)), kq = kqmFor(state);
-  h += `<section><h2>로테이션 <span class="h2s">${rot.kind === 'preset' ? esc(rot.label) : rot.kind === 'kqm' ? 'KQM DB에 공유된 설정' : rot.kind === 'custom' ? '직접 편집한 순서' : '캐릭터별 행동 블록을 자동으로 조립'}</span></h2><div class="panel">
+  h += `<section><h2>로테이션 <span class="h2s">${rot.kind === 'preset' ? esc(rot.label) : rot.kind === 'kqm' ? 'KQM DB에 올라온 로테이션' : rot.kind === 'custom' ? '직접 편집한 로테이션' : '캐릭터별 블록을 이어 붙인 로테이션'}</span></h2><div class="panel">
     <div class="row" style="flex-wrap:wrap;gap:6px">
       ${modeBtn('auto', '자동 선택')}
       ${pre ? modeBtn('preset', '다듬은 프리셋') : ''}
@@ -2230,33 +2234,42 @@ function render() {
       ${modeBtn('assemble', '자동 조립')}
       ${modeBtn('custom', '직접 편집')}
     </div>
-    ${(state.rotMode || 'auto') === 'auto' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0">자동 선택: 이 4명에게 다듬은 프리셋이 있으면 그것을, 없으면 KQM DB에 공유된 같은 파티 설정을 씁니다. 지금 운명의 자리·무기가 제출자와 달라 자동 조립이 5% 넘게 높으면 자동 조립을 씁니다.</div>` : ''}
+    ${(state.rotMode || 'auto') === 'auto' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0"><b>자동 선택</b>은 아래 순서로 로테이션을 고릅니다.<br>
+      1. 이 4명에 맞춰 다듬은 프리셋이 있으면 그것을 씁니다.<br>
+      2. 프리셋이 없으면 KQM DB에 올라온 같은 파티의 로테이션을 씁니다. 단, 지금 운명의 자리나 무기가 그 로테이션을 올린 사람과 다르면 자동 조립과 짧게 비교해서, 자동 조립이 5% 넘게 높을 때는 자동 조립을 씁니다.<br>
+      3. 둘 다 없으면 자동 조립을 씁니다.</div>` : ''}
     ${rot.kind === 'kqm' ? kqmInfo(rot.kq) : ''}
     ${(() => { const pk = rot.kind === 'kqm' && !state.burstMode ? BWPICK.get(bwKey(state)) : null;
       if (!pk || pk.mode === 'skip') return '';
-      const txt = pk.mode === 'wait' ? '에너지가 모자랄 때 KQM 설정의 "원소폭발이 찰 때까지 공격" 구간과 원소폭발 뒤 동작을 그대로 둡니다'
-        : '에너지가 조금 모자라 건너뛴 원소폭발을 사이클 뒤쪽에서 준비되는 대로 다시 씁니다';
-      return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 그쪽이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다 (같은 장비로 짧게 비교).</div>`; })()}
-    ${rot.autoPicked ? `<div class="note" style="border:0;margin-top:4px;padding-top:0">KQM DB 설정은 제출자의 운명의 자리·무기에 맞춘 사이클입니다. 지금 설정으로는 자동 조립이 <b>${sign(rot.autoPicked.asm / rot.autoPicked.kq - 1)}</b> 높아서 자동 조립을 씁니다 (같은 장비로 짧게 비교). KQM DB 버튼을 누르면 KQM 설정으로 계산합니다.</div>` : ''}
-    ${rot.kind === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0">자동 조립: 2~4번 칸 서포터가 칸 순서대로 자기 블록을 한 번씩 쓰고, 1번 칸 메인 딜러가 정해진 시간(또는 횟수)만큼 공격하는 사이클을 반복합니다.
-      블록은 캐릭터마다 특성과 KQM 파티의 주된 사용법을 바탕으로 짰습니다. 원소폭발은 준비되면 쓰고, 에너지가 조금(6 이하) 모자라면 최대 2초 기다립니다.
-      순서는 파티 편성에서 바꿉니다. ${autoNotes()}</div>${similarTeams()}` : ''}
-    ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 프리셋 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 프리셋을 불러오지 못했습니다</div>' : ''}
+      const txt = pk.mode === 'wait' ? '에너지가 모자라 원소폭발을 쓸 수 없으면, KQM 로테이션에 적힌 대로 원소폭발이 찰 때까지 공격한 뒤 씁니다'
+        : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
+      return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
+    ${rot.autoPicked ? `<div class="note" style="border:0;margin-top:4px;padding-top:0">KQM DB 로테이션은 올린 사람의 운명의 자리와 무기에 맞춰 짜여 있습니다. 지금 설정에서는 자동 조립이 <b>${sign(rot.autoPicked.asm / rot.autoPicked.kq - 1)}</b> 높아서 자동 조립을 씁니다(같은 장비로 짧게 비교한 값). KQM DB 로테이션으로 계산하려면 <b>KQM DB</b> 버튼을 누르세요.</div>` : ''}
+    ${rot.kind === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0"><b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만듭니다.<br>
+      · 한 사이클에서 2·3·4번 칸 서포터가 차례로 자기 블록을 한 번씩 쓰고, 이어서 1번 칸 메인 딜러가 정해진 시간(또는 횟수)만큼 공격합니다. 이 사이클을 반복합니다.<br>
+      · 블록은 캐릭터의 스킬 효과와, KQM 파티에서 그 캐릭터를 가장 많이 쓰는 방식을 바탕으로 만들었습니다.<br>
+      · 원소폭발은 에너지가 차 있으면 바로 쓰고, 6 이하로 모자라면 최대 2초까지 기다렸다가 씁니다.<br>
+      · 칸 순서는 파티 편성에서 바꿀 수 있습니다. ${autoNotes()}</div>${similarTeams()}` : ''}
+    ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
-    ${rot.kind !== 'custom' ? `<div class="note" style="border:0">gcsim 문법(gcsl)입니다. 고치려면 <b>직접 편집</b>을 누르세요 — 지금 내용이 복사됩니다.</div>` : `<div class="note" style="border:0">편집 후 바깥을 누르면 적용됩니다. 문법 오류는 위쪽에 표시됩니다.</div>`}
+    ${rot.kind !== 'custom' ? `<div class="note" style="border:0">gcsim 로테이션 문법(gcsl)으로 적혀 있습니다. 고치려면 <b>직접 편집</b>을 누르세요. 지금 내용을 그대로 가져와 편집을 시작합니다.</div>` : `<div class="note" style="border:0">편집한 뒤 입력 칸 바깥을 누르면 적용됩니다. 문법 오류가 있으면 맨 위 파티 DPS 옆에 표시됩니다.</div>`}
   </div></section>`;
 
   // 계산 조건
   const iCfg = h.length;
   h += `<section><h2>계산 조건</h2><div class="panel cfg">
-    ${num('적 레벨', 'enemyLv', 1, 110, 1, '기본 100 (KQM 표준)')}
-    ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '% · 기본 10% (대부분의 적, 모든 원소·물리 공통)')}
-    ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초 · 끝이 정해진 로테이션(대부분)은 이 값과 관계없이 끝까지 돌립니다')}
-    ${num('반복 횟수', 'iters', 20, 1000, 10, '회 · 많을수록 오차가 줄고 계산이 느려집니다')}
-    <div class="row"><label>자동 최적화</label><input type="checkbox" ${state.autoER !== false ? 'checked' : ''} onchange="setAutoER(this.checked)"> <span style="font-size:11px;color:var(--tx3)">주옵션·부옵션을 이 파티와 로테이션에 맞춰 시뮬레이션으로 맞춥니다. 끄면 고른 값 그대로 계산합니다</span></div>
-    <div class="note">고정 조건: 캐릭터·무기 90레벨, 특성 10·10·10, 적 1명(쓰러지지 않음). 8~12초마다 무속성 원소 입자 1개를 얻습니다(KQM 표준).
-      운명의 자리는 4성 6단계·5성 0단계에서 시작하며 카드에서 바꿉니다.</div>
+    ${num('적 레벨', 'enemyLv', 1, 110, 1, '', '기본값은 100입니다(KQM 표준).')}
+    ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '%', '기본값은 10%입니다. 모든 원소와 물리에 똑같이 적용합니다(대부분의 적이 10%).')}
+    ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초', '끝없이 반복하는 로테이션에만 쓰입니다. 끝이 있는 로테이션(대부분)은 이 값과 관계없이 끝까지 돌립니다.')}
+    ${num('반복 횟수', 'iters', 20, 1000, 10, '회', '같은 전투를 몇 번 돌려 평균을 낼지 정합니다. 많을수록 정확하지만 계산이 느려집니다.')}
+    <div class="row"><label>자동 최적화</label><input type="checkbox" ${state.autoER !== false ? 'checked' : ''} onchange="setAutoER(this.checked)"></div>
+    <div class="hint">켜면 이 파티와 로테이션에서 DPS가 가장 높게 나오도록 주옵션·부옵션을 시뮬레이션으로 정합니다. 끄면 카드에서 고른 값 그대로 계산합니다.</div>
+    <div class="note" style="margin-top:12px"><b>고정 조건</b><br>
+      · 캐릭터와 무기는 90레벨, 특성은 모두 10레벨입니다.<br>
+      · 적은 1명이고 쓰러지지 않습니다.<br>
+      · 8~12초마다 무속성 원소 입자 1개가 들어옵니다(KQM 표준).<br>
+      · 운명의 자리는 처음에 4성 6단계, 5성 0단계로 정해지며 캐릭터 카드에서 바꿀 수 있습니다.</div>
   </div></section>`;
 
   // 화면 나누기: 파티(카드) / 로테이션(시뮬레이션 요약·로테이션) / 계산 조건(조건·계산 방식 설명). 위쪽 DPS 영역은 모든 화면에 둔다
@@ -2275,18 +2288,18 @@ const ROTKO = { preset: '다듬은 프리셋', kqm: 'KQM DB 설정', assemble: '
 function kqmInfo(k) {
   const d = new Date(k.date * 1000);
   return `<div class="note" style="border:0;margin-top:4px;padding-top:0">
-    db.kqm.gg에 공유된 같은 파티 설정 <b>${k.n}개</b> 중 가장 최근 것(${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()})의 로테이션입니다.
-    제출 당시 DPS <b>${fmt(k.dps)}</b>${k.kdur ? ` · 로테이션 ${k.kdur}초` : ''} (제출자의 장비 기준이라 지금 장비와 다를 수 있음) ·
+    db.kqm.gg에 올라온 같은 파티 설정 <b>${k.n}개</b> 중 가장 최근 것(${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()})의 로테이션입니다.
+    올린 사람의 결과는 파티 DPS <b>${fmt(k.dps)}</b>${k.kdur ? `, 로테이션 ${k.kdur}초` : ''}입니다(그 사람의 장비 기준이라 지금과 다를 수 있습니다) ·
     <a href="https://gcsim.app/sh/${esc(k.share)}" target="_blank" rel="noopener">원본 보기</a>
     ${(() => { const diff = k.builds.map(b => { const m = state.members.find(x => x.gc === b.gc); if (!m || !CH[b.gc]) return null;
         const p = []; if (b.cons !== m.cons) p.push(b.cons + '단계');
         if (b.weapon && b.weapon !== m.weapon && WP[b.weapon]) p.push(WP[b.weapon].ko + ' ' + (b.refine || 1) + '재련');
         return p.length ? `${CH[b.gc].ko} ${p.join(' ')}` : null; }).filter(Boolean);
-      return diff.length ? `<br>제출자 설정과 다른 점: <b>${esc(diff.join(' · '))}</b> — 로테이션이 이것을 전제로 짜였을 수 있습니다.` : ''; })()}
-    ${/favonius-cd|sacrificial-cd/.test(k.rot) && state.members.some(m => !/^(favonius|sacrificial)/.test(m.weapon)) ? '<br><span style="color:var(--tx3)">페보니우스·제례 발동을 기다리는 부분은 그 무기를 든 캐릭터에만 적용합니다.</span>' : ''}
-    ${k.desc ? `<br><span style="color:var(--tx3)">제출자 설명(원문): ${esc(k.desc)}</span>` : ''}
+      return diff.length ? `<br>올린 사람과 다른 점: <b>${esc(diff.join(' · '))}</b>. 로테이션이 올린 사람의 설정에 맞춰져 있어 지금 설정에서는 DPS가 낮게 나올 수 있습니다.` : ''; })()}
+    ${/favonius-cd|sacrificial-cd/.test(k.rot) && state.members.some(m => !/^(favonius|sacrificial)/.test(m.weapon)) ? '<br><span style="color:var(--tx3)">로테이션 중 페보니우스·제례 무기 효과를 기다리는 부분은 그 무기를 든 캐릭터에게만 적용합니다.</span>' : ''}
+    ${k.desc ? `<br><span style="color:var(--tx3)">올린 사람의 설명(원문): ${esc(k.desc)}</span>` : ''}
     <br><button class="mini-btn" style="margin-top:5px" onclick="applyKqmBuild()">이 설정의 장비 그대로 불러오기</button>
-    <span style="font-size:11px;color:var(--tx3)">무기·성유물 세트·주옵션·부옵션(KQM 표준 굴림)·운명의 자리·특성 레벨을 제출자 것으로 맞춥니다</span></div>`;
+    <span style="font-size:11px;color:var(--tx3)">무기, 성유물 세트, 주옵션·부옵션(KQM 표준 굴림), 운명의 자리, 특성 레벨을 올린 사람의 것으로 바꿉니다.</span></div>`;
 }
 /* 이 파티의 KQM 설정이 없을 때: 3명이 같은 파티 중 많이 올라온 것 */
 function similarTeams() {
@@ -2302,7 +2315,7 @@ function similarTeams() {
   }
   if (!list.length) return '';
   list.sort((a, b) => b[1] - a[1]);
-  return `<div class="note" style="border:0">이 파티는 KQM DB 설정이 없습니다. 3명이 같은 파티 중 공유된 설정이 있는 것:<br>${list.slice(0, 8).map(([k, n]) => {
+  return `<div class="note" style="border:0">KQM DB에 이 파티의 로테이션이 없습니다. 아래는 3명이 같고 KQM DB 로테이션이 있는 파티입니다. 누르면 그 파티로 바꿉니다(괄호는 올라온 설정 수).<br>${list.slice(0, 8).map(([k, n]) => {
     const t = k.split(','), out = cur.find(g => !t.includes(g)), inn = t.find(g => !cur.includes(g));
     return `<button class="mini-btn" style="margin:3px 4px 0 0" onclick="swapMember('${out}','${inn}')">${esc(CH[out].ko)} → ${esc(CH[inn].ko)} <span style="color:var(--tx3)">(${n}개)</span></button>`;
   }).join('')}</div>`;
@@ -2328,7 +2341,7 @@ window.applyKqmBuild = () => {
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--hydro);color:var(--hydro)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
-  return miss.length ? `<span style="color:var(--warn)">${miss.join(', ')}은(는) 전용 블록이 없어 기본 블록(스킬 → 원소폭발 / 원소폭발·스킬·일반 공격)을 씁니다.</span>` : '';
+  return miss.length ? `<br><span style="color:var(--warn)">전용 블록이 없어 기본 블록을 쓰는 캐릭터: ${miss.join(', ')} (서포터는 원소전투 스킬 → 원소폭발, 딜러는 원소폭발·스킬·일반 공격)</span>` : '';
 }
 function rxKo(k) {
   const E = { pyro: '불', hydro: '물', electro: '번개', cryo: '얼음', dendro: '풀', anemo: '바람', geo: '바위' };
@@ -2340,10 +2353,10 @@ function rxKo(k) {
   const [a, b] = k.split('-');
   return (b && E[b] ? E[b] + ' 원소 ' : '') + (R[a] || a);
 }
-function num(label, k, min, max, step, unit) {
+function num(label, k, min, max, step, unit, hint) {
   const v = k === 'baseResPct' ? Math.round(state.res * 100) : state[k];
   return `<div class="row"><label>${label}</label><input type="number" min="${min}" max="${max}" step="${step}" value="${v}"
-    onchange="setCfg('${k}',+this.value)"> <span style="font-size:11px;color:var(--tx3)">${unit}</span></div>`;
+    onchange="setCfg('${k}',+this.value)"> <span class="unit">${unit}</span></div>${hint ? `<div class="hint">${hint}</div>` : ''}`;
 }
 
 function charOptions(cur) {
@@ -2428,7 +2441,7 @@ function memberCard(m, i, res, asm) {
       <div class="who">${esc(c.ko)}${c.est ? ' <span class="tag">추정</span>' : c.meas ? ' <span class="tag">직접 측정</span>' : c.wip ? ' <span class="tag">검토 중</span>' : ''}</div>
       <div class="dps">${res ? fmt(res.per[i]) : '—'}<span>DPS</span></div>
       ${share != null ? `<span class="share" title="파티 DPS 중 비중">${pc(share)}</span>` : ''}
-      ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서 1번 칸이 메인 딜러(필드에 가장 오래 머무는 캐릭터)입니다. 순서는 파티 편성에서 바꿉니다">MAIN</span>` : ''}
+      ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : ''}
     </div>
     <div class="fields">
       ${f('무기', `<select onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = weapons.filter(w => w.rarity === r)
@@ -2451,7 +2464,7 @@ function memberCard(m, i, res, asm) {
         ${(() => { // 유효옵션 개수: 유동 굴림을 넣은 옵션마다 (고정 2 + 유동) — 처음 붙은 줄과 강화 굴림을 합친 수
           const eff = Object.entries(subs).filter(([, n]) => n > 0).map(([k, n]) => [k, n + 2]);
           const tot = eff.reduce((s, [, n]) => s + n, 0);
-          return `<b title="유효 옵션(치확·치피처럼 이 캐릭터에게 쓸모 있는 옵션)에 들어간 부옵션 개수. 옵션마다 기본 2개 + 몰아준 개수. 성유물 5부위, 부위당 약 8굴림(전체 40) 기준">유효옵 ${tot}개</b> <span style="color:var(--tx3)">(부위당 ${(tot / 5).toFixed(1)})</span>
+          return `<b title="이 캐릭터에게 쓸모 있는 옵션(치명타 확률·치명타 피해 등)에 들어간 부옵션 굴림 수입니다. 옵션마다 기본 2굴림에 몰아준 굴림을 더합니다. 성유물 5부위, 부위당 약 8굴림(전체 40굴림) 기준입니다">유효옵 ${tot}개</b> <span style="color:var(--tx3)">(부위당 ${(tot / 5).toFixed(1)})</span>
             · ${eff.map(([k, n]) => `${SHORT[k]} ${n}`).join(' · ')}`; })()}</div>
       <div class="btns">
         <button onclick="showWeapons(${i})">무기 순위</button>
@@ -2698,16 +2711,16 @@ async function rankRun(i, cands, title, sub, cols, opts) {
       list.map((x, n) => { const st = x.res || x.q, ap = !x.res && x.q;
         return `<tr${x.cur ? ' style="background:var(--curRow)"' : ''}${ap ? ' style="opacity:.75"' : ''}><td class="n">${has(x) ? n + 1 : ''}</td>
         ${cols.map(c => `<td>${c[1](x)}</td>`).join('')}
-        <td class="n">${has(x) ? (ap ? '≈' : '') + fmt(x.v) + (x.flag ? `<br><span class="tag" title="이 단계를 적용하면 지금 로테이션 기준 값이 나옵니다">로테이션 조정 필요 · 실측 ${fmt(x.res.dps)}</span>` : '')
+        <td class="n">${has(x) ? (ap ? '≈' : '') + fmt(x.v) + (x.flag ? `<br><span class="tag" title="지금 로테이션으로 계산한 실제 값입니다. 이 단계를 적용하면 이 값이 나옵니다">로테이션 조정 필요 · 실제 ${fmt(x.res.dps)}</span>` : '')
           + (x.res && refit && mainsDiff(x) ? `<br><span class="tag" title="이 후보에 맞게 주옵션도 바꾼 값입니다">${esc(mainsDiff(x))}</span>` : '')
-          + (x.altRot ? `<br><span class="tag" title="KQM 로테이션이 제출자의 높은 운명의 자리를 전제로 스킬 쿨타임을 기다려서, 쿨타임이 3초 넘게 남으면 그 스킬을 건너뛰도록 고친 로테이션으로 계산한 값입니다">낮은 돌파용 로테이션</span>` : '')
+          + (x.altRot ? `<br><span class="tag" title="KQM 로테이션은 올린 사람의 높은 운명의 자리에 맞춰 스킬 쿨타임을 기다립니다. 이 값은 쿨타임이 3초 넘게 남으면 그 스킬을 건너뛰도록 고친 로테이션으로 계산했습니다">낮은 운명의 자리용 로테이션</span>` : '')
           + (() => { const f = st && st.failed && st.failed[i]; if (!f) return ''; const w = (f.skill || 0) + (f.stamina || 0) + (f.burst || 0);
-              return w >= 2 ? `<br><span class="tag" style="color:var(--warn)" title="로테이션이 이 장비·단계에서 쓸 수 없는 행동을 기다립니다 (예: 높은 돌파 전제)">행동 대기 ${w.toFixed(0)}초</span>` : ''; })()
+              return w >= 2 ? `<br><span class="tag" style="color:var(--warn)" title="로테이션이 이 장비나 단계에서는 바로 쓸 수 없는 행동을 기다린 시간입니다(예: 높은 운명의 자리를 전제로 짠 로테이션)">행동 대기 ${w.toFixed(0)}초</span>` : ''; })()
           : x.err ? `<span class="tag" style="color:var(--bad)" title="${esc(x.err)}">오류</span>` : '<span class="tag">계산 중</span>'}</td>
         <td class="n" style="color:var(--tx3);font-size:10.5px">${st ? fmt(1.96 * st.se) + (ap ? ` <span title="${QUICK}회만 계산">(${QUICK}회)</span>` : '') : ''}</td>
         <td class="n ${has(x) && b ? cls(x.v / b - 1) : ''}">${has(x) && b ? sign(x.v / b - 1) : ''}</td>
         <td>${x.cur ? '<span class="tag cur">현재</span>' : `<button class="mini-btn" onclick="applyPatch(${i},${x.pid})">적용</button>`}</td></tr>`; }).join('')}</tbody></table>
-      ${twoPhase ? `<div class="note" style="border:0">후보가 많아 먼저 모두 짧게 재고, 상위 8개와 1등에 5% 안쪽인 것(최대 16개)만 끝까지(${state.iters}회) 계산합니다. <b>≈</b>는 짧게 잰 값${refit ? '(원충만 맞춤)' : `(${QUICK}회)`}이라 덜 정확합니다.</div>` : ''}`, true);
+      ${twoPhase ? `<div class="note" style="border:0">후보가 많아서 먼저 모두 짧게 계산한 뒤, 상위 8개와 1등과의 차이가 5% 안인 후보(최대 16개)만 ${state.iters}회 끝까지 계산합니다. <b>≈</b>가 붙은 값은 짧게 계산한 값${refit ? '(원충만 맞춤)' : `(${QUICK}회)`}이라 덜 정확합니다.</div>` : ''}`, true);
   };
   let dq = false;
   const soon = () => { if (dq) return; dq = true; setTimeout(() => { dq = false; draw(); }, 150); };
@@ -2805,12 +2818,12 @@ let SEEDED = false;
 GCPOOL.caps && setTimeout(() => GCPOOL.caps().then(c => { SEEDED = !!c.seed; }).catch(() => {}), 0);
 // 순위 창 공통 설명: 무엇을 다시 맞추는지 + 표 읽는 법
 const rankRefits = i => state.autoER !== false && isAuto(state.members[i]);
-const rankHow = () => '<b>증감</b>은 지금 장비 대비, <b>±</b>는 95% 오차 범위입니다. '
-  + (SEEDED ? '모든 후보를 같은 난수로 계산해 ±보다 작은 차이도 순서는 대체로 맞습니다. ' : '±보다 작은 차이는 순서가 바뀔 수 있습니다. ')
-  + '<b>적용</b>을 누르면 표의 숫자가 나온 장비가 그대로 들어갑니다.';
+const rankHow = () => '<br><b>증감</b>은 지금 장비와 비교한 차이, <b>±</b>는 오차 범위(95%)입니다. '
+  + (SEEDED ? '모든 후보를 같은 난수로 계산하므로, 차이가 ±보다 작아도 순서는 대체로 맞습니다. ' : '차이가 ±보다 작으면 순서가 바뀔 수 있습니다. ')
+  + '<b>적용</b>을 누르면 그 후보의 장비가 그대로 들어가 표와 같은 숫자가 나옵니다.';
 const rankSub = i => (rankRefits(i)
-  ? '로테이션은 그대로 두고, 후보마다 이 캐릭터의 주옵션·부옵션을 다시 맞춥니다(원충은 원소폭발을 기다리지 않을 만큼). 자동 최적화를 쓰는 파티원도 함께 다시 맞춰, 원충 무기 덕에 파티원이 원충을 덜 챙겨도 되는 이득까지 들어갑니다. '
-  : '로테이션과 주옵션·부옵션은 지금 그대로 둡니다. ') + rankHow();
+  ? '로테이션은 바꾸지 않고, 후보마다 이 캐릭터의 주옵션·부옵션을 새로 맞춥니다. 자동 최적화를 쓰는 다른 파티원도 함께 맞추므로, 예를 들어 원충 무기 덕분에 파티원이 원충을 덜 챙겨도 되는 이득도 순위에 들어갑니다. '
+  : '로테이션과 주옵션·부옵션은 바꾸지 않고 비교합니다. ') + rankHow();
 window.showWeapons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   const both = critCirc(m);
@@ -2821,8 +2834,8 @@ window.showWeapons = (i) => {
     // 치명 왕관은 무기에 따라 치확·치피 중 나은 쪽이 다르다 → 둘 다 짧게 돌려 보고 나은 것만 끝까지
     for (const to of ['cr', 'cd']) cands.push({ w, group: w.gc, circ: to, patch: Object.assign({}, base, to === m.mains.circlet ? {} : withCirclet(m, to)) });
   });
-  rankRun(i, cands, `${c.ko} — 무기 순위`, '같은 무기 종류의 3성 이상 무기 전부를 5성은 1재련, 4성·3성은 5재련(지금 무기는 지금 재련)으로 비교합니다.'
-    + (both ? ' 치명 왕관은 무기마다 치명타 확률·치명타 피해 중 나은 쪽으로 골라 비교합니다(바꾼 경우 표시).' : '') + ' ' + rankSub(i),
+  rankRun(i, cands, `${c.ko} — 무기 순위`, '같은 종류의 3성 이상 무기를 모두 비교합니다. 5성은 1재련, 4성·3성은 5재련 기준이고, 지금 든 무기만 지금 재련 그대로입니다.'
+    + (both ? ' 왕관은 무기마다 치명타 확률과 치명타 피해 중 나은 쪽을 골라 비교하고, 바꾼 경우 표에 표시합니다.' : '') + ' ' + rankSub(i),
     [['무기', x => `${esc(x.w.ko)} <span class="tag">${x.patch.refine}재련</span>${x.circ && x.circ !== m.mains.circlet ? ` <span class="tag">왕관 ${x.circ === 'cr' ? '치확' : '치피'}</span>` : ''}`], ['부옵션', x => esc(x.w.sub || '')]],
     { kind: 'weapons' });
 };
@@ -2834,14 +2847,14 @@ window.showSets = async (i) => {
   samePairs().filter(p => p.sets.map(twoKey).sort().join('|') !== cur2)
     .forEach(p => cands.push({ s: { ko: p.label, p4: '' }, two: true, patch: { sets: p.sets.slice() } }));
   if (cur2) cands.unshift({ s: { ko: m.sets.map(g => ST[g].p2 || ST[g].ko).join(' + '), p4: '' }, patch: { sets: m.sets.slice() } });
-  rankRun(i, cands, title, '5성 세트의 4세트 효과 전부와, 같은 2세트 효과끼리 맞춘 2+2세트(공격력·HP·원소 마스터리·방어력)를 비교합니다. ' + rankSub(i),
+  rankRun(i, cands, title, '5성 성유물의 4세트 효과를 모두 비교합니다. 2+2세트는 공격력+공격력처럼 2세트 효과가 같은 것끼리 맞춘 조합(공격력·HP·원소 마스터리·방어력)만 넣었습니다. ' + rankSub(i),
     [['세트', x => esc(x.s.ko)]], { kind: 'sets' });
 };
 window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
-    '0~6단계를 같은 로테이션으로 비교합니다. 윗 단계가 아랫 단계보다 낮게 나오면 손해가 아니라 <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>이라 증감을 0%로 표시합니다. '
-      + (rankRefits(i) ? '단계마다 이 캐릭터의 부옵션만 다시 맞춥니다(주옵션·다른 파티원 장비는 그대로). ' : '')
+    '0~6단계를 모두 같은 로테이션으로 비교합니다. 높은 단계가 낮은 단계보다 DPS가 낮게 나오면 그 단계가 손해라는 뜻이 아니라, <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>입니다. 이때는 낮은 단계와 같은 값으로 표시하고, 실제로 계산한 값은 옆에 따로 적습니다. '
+      + (rankRefits(i) ? '단계마다 이 캐릭터의 부옵션만 새로 맞춥니다(주옵션과 다른 파티원 장비는 그대로). ' : '')
       + rankHow(),
     [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons', light: true });
 };
@@ -2850,34 +2863,36 @@ window.showDetail = (i) => {
   const m = state.members[i], per = r.per[i], Dd = r.duration && isFinite_(rotationOf(state).text) ? r.duration : state.duration;
   const rows = (r.sources[i] || []).map(x => `<tr><td>${esc(x.name)}</td><td class="n">${x.count.toFixed(1)}</td>
     <td class="n">${fmt(x.count ? x.dps * Dd / x.count : 0)}</td><td class="n">${fmt(x.dps)}</td><td class="n">${pc(per ? x.dps / per : 0)}</td></tr>`).join('');
-  modal(`${CH[m.gc].ko} — 피해 내역`, `${Dd.toFixed(1)}초 시뮬레이션 ${r.iterations}회 평균. 공격 이름은 gcsim 표기(영문)입니다.`,
+  modal(`${CH[m.gc].ko} — 피해 내역`, `${Dd.toFixed(1)}초 전투를 ${r.iterations}회 돌린 평균입니다. 공격 이름은 gcsim의 영문 표기 그대로입니다.`,
     `<table><thead><tr><th>피해</th><th class="n">횟수</th><th class="n">1회 평균</th><th class="n">DPS</th><th class="n">비중</th></tr></thead><tbody>${rows}</tbody></table>`);
 };
 
 function footer() {
+  const names = f => D.chars.filter(f).map(c => c.ko).join(', ');
+  const tag = (label, f, text) => names(f) ? `· <b>${label}</b>(${names(f)}): ${text}<br>` : '';
   return `<div class="foot">
     <b>계산 방식</b><br>
     · 파티 DPS는 <a href="https://github.com/genshinsim/gcsim" target="_blank" rel="noopener">gcsim</a>(AGPL-3.0)을 브라우저 안에서 돌려 계산합니다.
-      이 사이트의 gcsim은 캐릭터를 추가·수정한 버전이며, 소스는 <a href="https://github.com/kij00ng/gcsim/tree/site-chars" target="_blank" rel="noopener">여기</a>에 있습니다.
-      무기·성유물·특성·운명의 자리 효과, 버프 지속시간, 원소 에너지, 원소 부착·반응을 프레임 단위로 처리합니다.
-      치명타는 매 타격 실제로 굴리므로 여러 번 돌린 평균이며, 같은 설정은 항상 같은 숫자가 나옵니다.<br>
-    · 성유물은 KQM 표준입니다: 5성 주옵션, 부옵션 10종 각 2굴림 + 유동 20굴림(한 종류 최대 10, 그 옵션이 주옵션인 부위마다 2씩 감소), 굴림당 평균값.
-      카드의 <b>유효옵 N개</b>는 유동 굴림을 넣은 옵션들의 굴림 수(옵션마다 기본 2 + 몰아준 수)이고, 보통 28개 안팎(부위당 5~6개)입니다.
-      <b>자동 최적화</b>는 원충을 원소폭발을 기다리지 않을 만큼만 넣고, 나머지 굴림은 "+1굴림당 파티 DPS가 얼마나 오르는지" 재서 더 오르는 스탯으로 옮깁니다.
-      주옵션도 후보를 실제로 바꿔 재 보고 오를 때만 바꿉니다.<br>
-    · KQM DB 설정은 <a href="https://db.kqm.gg" target="_blank" rel="noopener">db.kqm.gg</a>에 공유된 gcsim 설정 중 같은 4명 파티의 가장 최근 것에서 로테이션만 가져온 것입니다${KQM ? ` (${fmt(Object.keys(KQM).length)}개 파티)` : ''}.
-      끝이 정해진 로테이션(대부분)은 끝까지 돌리고 걸린 시간으로 DPS를 냅니다(KQM DB와 같은 방식).
-      자동 조립은 사람이 최적으로 치는 것보다 낮게 나올 수 있으니 필요하면 직접 편집하세요.<br>
+      이 사이트의 gcsim은 캐릭터를 추가하고 고친 버전이며, 소스는 <a href="https://github.com/kij00ng/gcsim/tree/site-chars" target="_blank" rel="noopener">여기</a>에서 볼 수 있습니다.
+      무기·성유물·특성·운명의 자리 효과, 버프 지속시간, 원소 에너지, 원소 부착과 반응을 프레임 단위로 계산합니다.<br>
+    · 치명타는 타격마다 확률대로 터지므로, 같은 전투를 여러 번 돌린 평균을 보여 줍니다. 같은 설정이면 언제나 같은 숫자가 나옵니다.<br>
+    · 성유물은 KQM 표준을 따릅니다. 모두 5성이고, 부옵션은 10종에 2굴림씩 기본으로 준 뒤 남은 20굴림을 나눠 줍니다.
+      한 옵션에는 최대 10굴림까지 줄 수 있고, 그 옵션이 주옵션인 부위가 있으면 부위 하나마다 2굴림씩 줄어듭니다. 굴림 하나는 평균값으로 계산합니다.<br>
+    · 카드의 <b>유효옵 N개</b>는 남은 굴림을 나눠 준 옵션들의 굴림 수(옵션마다 기본 2굴림 + 나눠 준 굴림)를 더한 값입니다. 보통 28개 안팎(부위당 5~6개)입니다.<br>
+    · <b>자동 최적화</b>는 먼저 원소폭발을 기다리지 않을 만큼만 원충을 넣습니다. 남은 굴림은 한 굴림당 파티 DPS가 얼마나 오르는지 재서 더 많이 오르는 옵션으로 옮깁니다.
+      주옵션도 다른 후보로 바꿔 계산해 보고, DPS가 오를 때만 바꿉니다.<br>
+    · KQM DB 로테이션은 <a href="https://db.kqm.gg" target="_blank" rel="noopener">db.kqm.gg</a>에 올라온 gcsim 설정 중 같은 4명 파티의 가장 최근 것에서 로테이션만 가져온 것입니다${KQM ? `(${fmt(Object.keys(KQM).length)}개 파티)` : ''}.<br>
+    · 끝이 있는 로테이션(대부분)은 끝까지 돌리고, 걸린 시간으로 나눠 DPS를 냅니다. KQM DB와 같은 방식입니다.<br>
+    · 자동 조립 로테이션은 사람이 최적으로 짠 것보다 DPS가 낮을 수 있습니다. 필요하면 직접 편집하세요.<br>
     <b>지원 범위</b><br>
-    · 캐릭터 ${D.chars.filter(c => c.gc).length}명 (gcsim 미지원: ${D.chars.filter(c => !c.gc).map(c => c.ko).join(', ')}).
-      <b>검토 중</b> 표시(${D.chars.filter(c => c.wip).map(c => c.ko).join(', ')})는 gcsim 원본에 아직 병합되지 않은 구현(커뮤니티 프레임 자료 기반, 리뷰 진행 중)을 가져온 것이라 수치가 바뀔 수 있습니다.
-      <b>추정</b> 표시(${D.chars.filter(c => c.est).map(c => c.ko).join(', ')})는 gcsim에 구현이 없어 직접 만든 것입니다. 스킬 수치·자원 규칙은 게임 데이터 그대로지만, 프레임은 유튜브 영상에서 잰 값과 비슷한 캐릭터를 참고한 추정치라 실제와 다를 수 있습니다.
-      <b>직접 측정</b> 표시(${D.chars.filter(c => c.meas).map(c => c.ko).join(', ')})도 gcsim에 구현이 없어 직접 만든 것이지만, 프레임·캔슬·타격 시점·원소 입자 개수를 게임 녹화 영상에서 직접 쟀습니다.
-      ${(() => { const miss = D.chars.filter(c => c.gc && !ROT.BLOCKS[c.gc]).map(c => c.ko);
-        return miss.length ? `자동 조립용 전용 행동 블록이 없는 캐릭터(${miss.join(', ')})는 기본 블록을 씁니다.` : ''; })()}<br>
-    · 늑대의 말로: "HP 30% 미만 적 공격 시 파티 공격력 증가"는 시뮬레이션에서 적 HP가 그만큼 내려가지 않아, 전투의 마지막 30% 구간에서 두 사이클에 한 번(12초) 켜진다고 보고 전체 시간의 15% 동안 켜진 것으로 계산합니다 (평균값을 항상 적용: 1재련 파티 공격력 +6%, 5재련 +12%).<br>
-    · 한국어 명칭: genshin-db 데이터. 캐릭터 그림: 게임 기본 초상화를 <a href="https://enka.network" target="_blank" rel="noopener">enka.network</a>에서 불러옵니다.<br>
-    · 원신(Genshin Impact)의 이름과 게임 데이터는 HoYoverse의 것이며, 이 사이트는 HoYoverse·KQM과 관계없는 개인 팬 사이트입니다.
+    · 캐릭터 ${D.chars.filter(c => c.gc).length}명을 지원합니다${names(c => !c.gc) ? `(gcsim 미지원: ${names(c => !c.gc)})` : ''}.<br>
+    ${tag('검토 중', c => c.wip, 'gcsim 원본에 아직 합쳐지지 않은 구현을 가져왔습니다. 커뮤니티 프레임 자료를 바탕으로 리뷰 중이라 수치가 바뀔 수 있습니다.')}
+    ${tag('추정', c => c.est, 'gcsim에 구현이 없어 직접 만들었습니다. 스킬 수치와 자원 규칙은 게임 데이터 그대로지만, 프레임은 유튜브 영상에서 잰 값과 비슷한 캐릭터를 참고한 추정치라 실제와 다를 수 있습니다.')}
+    ${tag('직접 측정', c => c.meas, 'gcsim에 구현이 없어 직접 만들었고, 프레임·캔슬·타격 시점·원소 입자 개수를 게임 녹화 영상에서 직접 쟀습니다.')}
+    ${(() => { const miss = D.chars.filter(c => c.gc && !ROT.BLOCKS[c.gc]).map(c => c.ko);
+        return miss.length ? `· 자동 조립용 전용 블록이 없는 캐릭터(${miss.join(', ')})는 기본 블록을 씁니다.<br>` : ''; })()}
+    · 한국어 명칭은 genshin-db 데이터를, 캐릭터 그림은 <a href="https://enka.network" target="_blank" rel="noopener">enka.network</a>의 게임 기본 초상화를 씁니다.<br>
+    · 원신(Genshin Impact)의 이름과 게임 데이터는 HoYoverse의 것입니다. 이 사이트는 HoYoverse·KQM과 관계없는 개인 팬 사이트입니다.
   </div>`;
 }
 
