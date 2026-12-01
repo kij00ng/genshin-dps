@@ -96,7 +96,10 @@ html.fit .wrap{padding-bottom:10px}
 .ps{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:2px solid var(--line);border-radius:12px;
   background:color-mix(in srgb,var(--el) 18%,var(--panel2));color:var(--tx);cursor:pointer}
 .ps.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
-.ps img,.ps .ph{width:64px;height:64px;object-fit:contain}
+.ps img,.ps .ph{width:56px;height:56px;object-fit:contain}
+/* 위쪽 4칸: 초상화 옆에 이름 (세로로 쌓으면 빈 공간이 많다) */
+.pslots .ps{flex-direction:row;justify-content:flex-start;gap:8px;padding:3px 10px 3px 4px}
+.pslots .ps .nm{font-size:13px;font-weight:600}
 .ps .ph,.pc .ph{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px}
 .ps .n,.pc .n{position:absolute;top:3px;left:5px;font-weight:800;font-size:13px;color:var(--acc)}
 .ps .nm,.pc .nm{font-size:11.5px;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -106,8 +109,9 @@ html.fit .wrap{padding-bottom:10px}
   background:color-mix(in srgb,var(--el) 12%,var(--panel2));color:var(--tx);cursor:pointer;min-width:0}
 .pc:hover{border-color:var(--el)}
 .pc.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
-.pc img,.pc .ph{width:52px;height:52px;object-fit:contain}
-.pc .nm{font-size:10.5px}
+.pc img,.pc .ph{width:62px;height:62px;object-fit:contain}
+.pc .nm{font-size:10px}
+.pc{padding:2px 1px 2px!important;gap:0!important}
 .mc .top .dps{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
 .mc .top .dps span{font-size:11.5px;color:var(--tx3);font-weight:400;margin-left:5px}
 .mc .top .slot{font-size:11.5px;color:var(--tx3);margin-left:auto;display:flex;align-items:center;gap:6px}
@@ -180,6 +184,7 @@ th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
 th{color:var(--tx2);font-weight:500;font-size:11.5px;white-space:nowrap}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:hover{background:var(--hover)}
+.panel > table:last-child tbody tr:last-child td{border-bottom:0}
 .up{color:var(--good)}.down{color:var(--bad)}.zero{color:var(--tx3)}
 .tag{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;
   background:var(--panel2);color:var(--tx3);border:1px solid var(--line);margin-left:5px}
@@ -225,8 +230,9 @@ tbody tr:hover{background:var(--hover)}
 @media(max-width:720px){.tlrow>label{width:110px;font-size:10px}}
 .mini-btn{font:inherit;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx);cursor:pointer;white-space:nowrap}
 .mini-btn:hover{background:var(--miniHover)}
-.cfg{display:block}
-.cfg .row{margin:8px 0 0}
+.cfg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 34px}
+.cfg .row{margin:0}
+.cfg .note{flex-basis:100%}
 .cfg input[type=number]{flex:none;width:90px}
 .cfg .unit{font-size:11px;color:var(--tx3);white-space:nowrap}
 .cfg .hint{font-size:11px;color:var(--tx3);line-height:1.55;margin:2px 0 0 104px}
@@ -2205,46 +2211,25 @@ function render() {
     const rx = res.reactions || {};
     const rxs = Object.entries(rx).filter(([, v]) => v >= 0.5).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(rxKo(k))} <b>${v.toFixed(1)}회</b>`).join(' · ');
     h += `<section><h2>시뮬레이션 요약 <span class="h2s">${dur.toFixed(isFinite_(rot.text) ? 1 : 0)}초 · ${res.iterations}회 평균</span></h2><div class="panel">
-      <table><thead><tr><th>캐릭터</th><th class="n">DPS</th><th class="n">비중</th><th class="n">필드 시간</th><th class="n">원소전투 스킬</th><th class="n">원소폭발</th><th class="n" title="에너지가 충분했다면 같은 로테이션에서 쓸 수 있었던 원소폭발 횟수">원소폭발 목표</th><th></th></tr></thead><tbody>
+      <table><thead><tr><th>캐릭터</th><th class="n">DPS</th><th class="n">비중</th><th class="n">필드 시간</th><th class="n">원소전투 스킬</th><th class="n">원소폭발</th><th class="n" title="에너지가 충분했다면 같은 로테이션에서 쓸 수 있었던 원소폭발 횟수">원소폭발 목표</th></tr></thead><tbody>
       ${state.members.map((m, i) => { const want = ign ? ign.bursts[i] : null, short = want != null && want - res.bursts[i] > 0.3;
         return `<tr><td>${CH[m.gc].ko}</td><td class="n">${fmt(res.per[i])}</td><td class="n">${pc(res.per[i] / res.dps)}</td>
         <td class="n">${(res.fieldTime[i] || 0).toFixed(1)}초</td><td class="n">${res.skills[i].toFixed(1)}회</td><td class="n">${res.bursts[i].toFixed(1)}회</td>
-        <td class="n">${want != null ? (isNaN(want) ? '<span title="원소폭발이 원소 에너지가 아니라 자기 자원을 씁니다">—</span>' : want.toFixed(1) + '회') : '…'}</td><td>${short ? '<span class="tag" style="color:var(--warn);border-color:var(--warn)">원충 부족</span>' : ''}</td></tr>`; }).join('')}
+        <td class="n">${want != null ? (isNaN(want) ? '<span title="원소폭발이 원소 에너지가 아니라 자기 자원을 씁니다">—</span>' : want.toFixed(1) + '회') : '…'}</td></tr>`; }).join('')}
       </tbody></table>
       ${res.duration >= 299 && isFinite_(rot.text) ? `<div class="note" style="color:var(--warn)">로테이션이 300초 안에 끝나지 않아 300초에서 멈췄습니다. 로테이션이 기다리는 조건(예: 특정 무기나 운명의 자리 효과)이 지금 장비에서는 채워지지 않는 것 같습니다. 로테이션을 직접 편집해 보세요.</div>` : ''}
-      ${(() => { if (!ign || !ign.dps) return '';
-        // 원충 부족은 "에너지가 충분했다면 파티 DPS가 3% 넘게 높았을 때"만 표시한다 (원소폭발이 빠져도 DPS 차이가 작으면 숨김).
-        // 비교 대상은 에너지를 무시하고 같은 로테이션을 돌린 결과. 스커크·마비카처럼 원소폭발이 자기 자원인 캐릭터가 있으면
-        // 그 결과가 부풀려지므로 % 대신 빠진 캐릭터만 보여 준다
-        const gain = ign.dps / res.dps - 1;
-        const resBurst = state.members.some(m => NO_ENERGY_BURST.has(m.gc));
-        const short = state.members.filter((m, i) => ign.bursts[i] - res.bursts[i] > 0.3);
-        const longer = isFinite_(rot.text) && res.duration && ign.duration && res.duration > ign.duration * 1.03;
-        if (gain < 0.03 || (!short.length && !longer) || (resBurst && !short.length)) return '';
-        // 캐릭터별 부옵션 원충 굴림 / 상한 (상한은 캐릭터마다 다르다: 시간의 모래가 원충이면 8, 아니면 10)
-        const info = short.map(m => `${esc(CH[m.gc].ko)} (원충 부옵션 ${(m.subs && m.subs.er) || 0} / 최대 ${GC3.liquidCaps(m).er}굴림)`).join(', ');
-        const full = short.filter(m => m.subs && (m.subs.er || 0) >= GC3.liquidCaps(m).er);
-        const sw = full.filter(m => m.mains.sands !== 'er');
-        return `<div class="note" style="color:var(--warn)">원충 부족${info ? `: ${info}` : ''} —
-          원소폭발을 모두 쓸 만큼 에너지가 있었다면 ${resBurst ? '파티 DPS가 더 높았을 것입니다' : `파티 DPS가 약 <b>${sign(gain)}</b> 높았을 것입니다`}${longer ? `(로테이션도 ${(res.duration - ign.duration).toFixed(1)}초 짧아짐)` : ''}.
-          ${state.autoER === false ? '<a href="#calc">계산 조건</a>에서 <b>자동 최적화</b>를 켜면 원충을 사이클에 맞게 채워서 계산합니다.'
-            : full.length ? `부옵션 원충이 이미 최대라서 부옵션만으로는 모자랍니다. 시간의 모래나 무기를 원충으로 바꿔 보세요.
-              ${sw.length ? `<button class="mini-btn" onclick="erSands()">${sw.map(m => CH[m.gc].ko).join(', ')} 시간의 모래를 원충으로</button>` : ''}`
-            : short.length && short.every(m => m.subsSrc === 'auto') ? '부옵션 원충을 더 넣으면 원소폭발은 늘지만 파티 DPS가 오히려 낮아져서 이만큼만 넣었습니다. 시간의 모래나 무기를 원충으로 바꾸면 나아질 수 있습니다.'
-            : '시간의 모래나 무기를 원충으로 바꿔 보세요.'}</div>`; })()}
       ${(() => { const w = []; state.members.forEach((m, i) => { const f = res.failed && res.failed[i]; if (!f) return;
           if (f.stamina >= 1) w.push(`${CH[m.gc].ko} 스태미나 부족 ${f.stamina.toFixed(1)}초`);
           if (f.skill >= 1) w.push(`${CH[m.gc].ko} 원소전투 스킬 쿨타임 ${f.skill.toFixed(1)}초`);
           if (f.burst >= 1) w.push(`${CH[m.gc].ko} 원소폭발 쿨타임 ${f.burst.toFixed(1)}초`); });
         return w.length ? `<div class="note" style="color:var(--warn)">행동을 못 하고 기다린 시간: ${w.join(' · ')}. 로테이션이 다른 운명의 자리나 장비에 맞춰 짜여 있을 수 있습니다${rot.kind === 'kqm' ? '(아래 로테이션 설명의 "올린 사람과 다른 점" 참고)' : ''}.${rot.kind === 'kqm' && !state.adaptLow ? ' <button class="mini-btn" onclick="state.adaptLow=true;render()">낮은 운명의 자리에 맞게 고치기</button>' : ''}${rot.kind === 'kqm' ? ' <button class="mini-btn" onclick="setRotMode(\'assemble\')">자동 조립 로테이션으로 보기</button>' : ''}</div>` : ''; })()}
-      ${rxs ? `<div class="note">원소 반응: ${rxs}</div>` : ''}
     </div></section>`;
   }
 
   // 로테이션
   const iRot = h.length;
   const pre = ROT.presetFor(state.members.map(m => m.gc)), kq = kqmFor(state);
-  h += `<section><h2>로테이션 <span class="h2s">${rot.kind === 'preset' ? esc(rot.label) : rot.kind === 'kqm' ? 'KQM DB에 올라온 로테이션' : rot.kind === 'custom' ? '직접 편집한 로테이션' : '캐릭터별 블록을 이어 붙인 로테이션'}</span></h2><div class="panel">
+  h += `<section><h2>로테이션</h2><div class="panel">
     <div class="row" style="flex-wrap:wrap;gap:6px">
       ${modeBtn('auto', '자동 선택')}
       ${pre ? modeBtn('preset', '다듬은 프리셋') : ''}
@@ -2277,12 +2262,11 @@ function render() {
   // 계산 조건
   const iCfg = h.length;
   h += `<section><h2>계산 조건</h2><div class="panel cfg">
-    ${num('적 레벨', 'enemyLv', 1, 110, 1, '', '기본값은 100입니다(KQM 표준).')}
-    ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '%', '기본값은 10%입니다. 모든 원소와 물리에 똑같이 적용합니다(대부분의 적이 10%).')}
-    ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초', '끝없이 반복하는 로테이션에만 쓰입니다. 끝이 있는 로테이션(대부분)은 이 값과 관계없이 끝까지 돌립니다.')}
-    ${num('반복 횟수', 'iters', 20, 1000, 10, '회', '같은 전투를 몇 번 돌려 평균을 낼지 정합니다. 많을수록 정확하지만 계산이 느려집니다.')}
+    ${num('적 레벨', 'enemyLv', 1, 110, 1, '')}
+    ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '%')}
+    ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초')}
+    ${num('반복 횟수', 'iters', 20, 1000, 10, '회')}
     <div class="row"><label>자동 최적화</label><input type="checkbox" ${state.autoER !== false ? 'checked' : ''} onchange="setAutoER(this.checked)"></div>
-    <div class="hint">켜면 이 파티와 로테이션에서 DPS가 가장 높게 나오도록 주옵션·부옵션을 시뮬레이션으로 정합니다. 끄면 카드에서 고른 값 그대로 계산합니다.</div>
     <div class="note" style="margin-top:12px"><b>고정 조건</b><br>
       · 캐릭터와 무기는 90레벨, 특성은 모두 10레벨입니다.<br>
       · 적은 1명이고 쓰러지지 않습니다.<br>
@@ -2421,7 +2405,7 @@ window.openParty = (slot) => { PICK = { draft: state.members.map(m => m.gc), slo
 function drawParty(keep) {
   const d = PICK.draft;
   const slots = d.map((gc, i) => `<button class="ps ${i === PICK.slot ? 'on' : ''}" style="--el:${eleCol(gc)}" onclick="pickSlot(${i})">
-    <span class="n">${i + 1}</span>${portrait(gc)}<span class="nm">${esc(CH[gc].ko)}</span></button>`).join('');
+    ${portrait(gc)}<span class="nm">${esc(CH[gc].ko)}</span></button>`).join('');
   const byRarity = (a, b) => b.rarity - a.rarity || a.ko.localeCompare(b.ko, 'ko');
   const groups = ELE_ORDER.map(e => {
     const list = D.chars.filter(c => c.ele === e && c.gc && CH[c.gc]).sort(byRarity);
