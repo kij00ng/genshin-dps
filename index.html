@@ -2485,8 +2485,8 @@ const setOpts = cur => D.sets.map(s => `<option value="${s.gc}" ${s.gc === cur ?
    2세트 효과가 같으면 어느 세트든 결과가 같으므로 효과마다 대표 세트 두 개를 넣는다 (5성 먼저, 방어력은 5성이 하나라 4성 포함).
    값: "4:세트" 또는 "2:세트A,세트B" */
 const twoKey = gc => ((ST[gc] && ST[gc].p2) || gc).replace(/\s+/g, '');
-/* 2세트 효과 표시: "공격력+18%" → "공격력 18%", "원소 마스터리+80pt" → "원소 마스터리 80" */
-const p2ko = t => String(t).replace(/\+(\d+(?:\.\d+)?)(%|pt)/g, (_, n, u) => ' ' + n + (u === '%' ? '%' : ''));
+/* 2세트 효과 표시: "공격력+18%" → "공격력 18%", "원소 마스터리+80pt" → "원소 마스터리 80pt" */
+const p2ko = t => String(t).replace(/\+(\d+(?:\.\d+)?)(%|pt)/g, (_, n, u) => ' ' + n + u);
 const SAME2 = [['공격력+18%', '공격력'], ['HP+20%', 'HP'], ['원소마스터리+80pt', '원소 마스터리'], ['방어력+30%', '방어력']];
 function samePairs() {
   return SAME2.map(([key, label]) => {
