@@ -55,29 +55,33 @@ h1{font-size:17px;margin:0 0 2px;font-weight:650;letter-spacing:-.2px}
 .sub{color:var(--tx2);font-size:12.5px;margin-bottom:14px}
 
 .hero{background:linear-gradient(135deg,var(--hero1),var(--panel));border:1px solid var(--line);
-  border-radius:14px;padding:16px 18px;margin-bottom:14px;display:flex;flex-wrap:wrap;
-  gap:18px;align-items:flex-end}
-.hero .big{font-size:40px;font-weight:700;line-height:1;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
+  border-radius:14px;padding:10px 14px;margin-bottom:8px;display:flex;flex-wrap:wrap;
+  gap:10px 22px;align-items:center}
+.hero .partybar{margin:0}
+.hero .nav{margin:0 0 0 auto}
+.hero .big{font-size:36px;font-weight:700;line-height:1;letter-spacing:-1.5px;font-variant-numeric:tabular-nums}
 .hero .unit{font-size:13px;color:var(--tx2);margin-left:6px;font-weight:400}
 .hero .meta{color:var(--tx2);font-size:12.5px}
 .hero .meta b{color:var(--tx);font-weight:600}
 
 /* 파티 카드: 캐릭터마다 가로로 긴 줄 하나 (위아래로 네 줄). 카드는 원소색, 왼쪽 일러스트, 오른쪽 설정 칸 */
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .card.mc{--el:#888;display:grid;grid-template-columns:184px minmax(0,1fr);padding:0;overflow:hidden;
   border:1px solid color-mix(in srgb,var(--el) 45%,var(--line));border-left:4px solid var(--el);
   background:linear-gradient(90deg,color-mix(in srgb,var(--el) 18%,var(--panel)) 0,var(--panel) 42%)}
 /* 초상화 칸: 카드 높이만큼 위아래를 꽉 채운다 (넘치는 좌우·아래는 잘라 얼굴이 위쪽에 오게) */
-.mc .art{position:relative;min-height:160px;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--el) 55%,transparent),color-mix(in srgb,var(--el) 14%,var(--panel)) 72%);
+.mc .art{position:relative;min-height:100px;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--el) 55%,transparent),color-mix(in srgb,var(--el) 14%,var(--panel)) 72%);
   display:flex;align-items:center;justify-content:center}
 .mc .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
 .mc .art .ph{font-size:48px;font-weight:700;color:color-mix(in srgb,var(--el) 70%,#fff);margin:32px auto}
 .mc .top .share{font-size:12.5px;font-weight:650;padding:1px 8px;border-radius:999px;font-variant-numeric:tabular-nums;
   margin-left:-6px;background:color-mix(in srgb,var(--el) 16%,transparent);color:var(--tx)}
-.mc .body{padding:9px 12px;min-width:0}
-.mc .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:6px}
+.mc .body{padding:6px 12px;min-width:0}
+.mc .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:3px}
 .mc .top .who{font-weight:650;font-size:15px}
-.mc .foot2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:7px;font-size:11.5px;color:var(--tx2)}
+.mc .top .subs{margin-left:auto;font-size:11.5px;color:var(--tx2)}
+.mc .top .btns{margin:0}
+.mc .foot2{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin-top:4px;font-size:11.5px;color:var(--tx2)}
 .mc .foot2 .btns{margin-top:0}
 /* 파티 편성: 카드 위의 줄 + 고르기 창 (원소별 초상화, 1~4번 칸) */
 .partybar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
@@ -107,9 +111,11 @@ h1{font-size:17px;margin:0 0 2px;font-weight:650;letter-spacing:-.2px}
 .mc .fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px 10px}
 .mc .f > label{display:block;font-size:11px;color:var(--tx3);margin-bottom:2px}
 .mc .f .tri{display:flex;gap:4px}
-.mc .stats{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:9px;padding-top:8px;border-top:1px solid var(--line);font-size:11.5px}
+.mc .stats{display:flex;flex-wrap:wrap;gap:3px 14px;margin-top:6px;padding-top:5px;border-top:1px solid var(--line);font-size:11.5px}
 .mc .stats span b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}
 .mc .stats span{color:var(--tx3)} .mc .stats span b{color:var(--tx)}
+/* 넓은 화면: 장비 7칸을 한 줄에 (재련·운명의 자리는 좁게, 무기·성유물 세트는 넓게) */
+@media (min-width:900px){.mc .fields{grid-template-columns:1.5fr .7fr .8fr 1.7fr 1fr 1fr 1fr}}
 /* 휴대폰: 초상화를 카드 맨 위 띠로, 설정 칸은 두 줄씩 */
 @media (max-width:639px){
   .card.mc{grid-template-columns:minmax(0,1fr)}
@@ -2172,11 +2178,10 @@ function render() {
         : `<span style="font-size:12px;font-weight:400;letter-spacing:0;align-self:center">${err ? `<span style="color:var(--bad)">계산 오류: ${esc(errWhere(err, gcsl, rot))}</span>`
           : st === 'error' ? `<span style="color:var(--bad)">gcsim을 불러오지 못했습니다: ${esc(GCPOOL.state.error || '')}</span>`
           : `<span style="color:var(--anemo)" id="fitMsg">${st !== 'ready' ? 'gcsim 불러오는 중…' : fitting ? (fit.msg || '주옵션·부옵션 맞추는 중…') : '계산 중…'}</span>`}</span>`}</div>
-    </div></div>`;
+    </div>${partyBar()}${navBar(curView())}</div>`;
 
   // 파티 카드
   const iCards = h.length;
-  h += partyBar();
   h += '<div class="grid">';
   state.members.forEach((m, i) => { h += memberCard(m, i, res, rot.kind === 'assemble'); });
   h += '</div>';
@@ -2275,7 +2280,7 @@ function render() {
   // 화면 나누기: 파티(카드) / 로테이션(시뮬레이션 요약·로테이션) / 계산 조건(조건·계산 방식 설명). 위쪽 DPS 영역은 모든 화면에 둔다
   const view = curView();
   const hero = h.slice(0, iCards), party = h.slice(iCards, iSum), summary = h.slice(iSum, iRot), rotSec = h.slice(iRot, iCfg), cfg = h.slice(iCfg);
-  document.getElementById('app').innerHTML = navBar(view) + hero
+  document.getElementById('app').innerHTML = hero
     + (view === 'rotation' ? summary + rotSec : view === 'calc' ? cfg + footer() : party);
 }
 /* 화면 전환: 주소의 #rotation, #about (뒤로 가기로 돌아올 수 있게) */
@@ -2442,6 +2447,17 @@ function memberCard(m, i, res, asm) {
       <div class="dps">${res ? fmt(res.per[i]) : '—'}<span>DPS</span></div>
       ${share != null ? `<span class="share" title="파티 DPS 중 비중">${pc(share)}</span>` : ''}
       ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : ''}
+      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' || m.subsSrc === 'kqm' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : m.subsSrc === 'kqm' ? 'KQM 설정' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
+        ${(() => { // 유효옵션 개수: 유동 굴림을 넣은 옵션마다 (고정 2 + 유동) — 처음 붙은 줄과 강화 굴림을 합친 수
+          const eff = Object.entries(subs).filter(([, n]) => n > 0).map(([k, n]) => [k, n + 2]);
+          const tot = eff.reduce((s, [, n]) => s + n, 0);
+          return `<b title="이 캐릭터에게 쓸모 있는 옵션(치명타 확률·치명타 피해 등)에 들어간 부옵션 굴림 수입니다. 옵션마다 기본 2굴림에 몰아준 굴림을 더합니다. 성유물 5부위, 부위당 약 8굴림(전체 40굴림) 기준입니다">유효옵 ${tot}개</b> <span style="color:var(--tx3)">(부위당 ${(tot / 5).toFixed(1)})</span>
+            · ${eff.map(([k, n]) => `${SHORT[k]} ${n}`).join(' · ')}`; })()}</div>
+      <div class="btns">
+        <button onclick="showWeapons(${i})">무기 순위</button>
+        <button onclick="showSets(${i})">성유물 순위</button>
+        <button onclick="showCons(${i})">운명의 자리</button>
+      </div>
     </div>
     <div class="fields">
       ${f('무기', `<select onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = weapons.filter(w => w.rarity === r)
@@ -2459,19 +2475,6 @@ function memberCard(m, i, res, asm) {
       <span>원소 마스터리<b>${fmt(fs.em)}</b></span><span>치명타 확률<b>${pc(fs.cr)}</b></span><span>치명타 피해<b>${pc(fs.cd)}</b></span>
       <span>원소 충전 효율<b>${pc(fs.er)}</b></span><span>${c.ele ? ELE[c.ele][0] + ' 피해' : '피해'}<b>${pc(fs[c.ele + '%'] || 0)}</b></span>
     </div>` : ''}
-    <div class="foot2">
-      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' || m.subsSrc === 'kqm' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : m.subsSrc === 'kqm' ? 'KQM 설정' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
-        ${(() => { // 유효옵션 개수: 유동 굴림을 넣은 옵션마다 (고정 2 + 유동) — 처음 붙은 줄과 강화 굴림을 합친 수
-          const eff = Object.entries(subs).filter(([, n]) => n > 0).map(([k, n]) => [k, n + 2]);
-          const tot = eff.reduce((s, [, n]) => s + n, 0);
-          return `<b title="이 캐릭터에게 쓸모 있는 옵션(치명타 확률·치명타 피해 등)에 들어간 부옵션 굴림 수입니다. 옵션마다 기본 2굴림에 몰아준 굴림을 더합니다. 성유물 5부위, 부위당 약 8굴림(전체 40굴림) 기준입니다">유효옵 ${tot}개</b> <span style="color:var(--tx3)">(부위당 ${(tot / 5).toFixed(1)})</span>
-            · ${eff.map(([k, n]) => `${SHORT[k]} ${n}`).join(' · ')}`; })()}</div>
-      <div class="btns">
-        <button onclick="showWeapons(${i})">무기 순위</button>
-        <button onclick="showSets(${i})">성유물 순위</button>
-        <button onclick="showCons(${i})">운명의 자리</button>
-      </div>
-    </div>
     </div>
   </div>`;
 }
