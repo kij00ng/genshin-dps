@@ -1768,7 +1768,8 @@ Object.assign(SET_DEF_CHAR, { klee: 'adaycarvedfromrisingwinds', yanfei: 'crimso
 // 나머지: 사용자 목록 중 가이드 추천과 일치하는 칸 (2026-11-28). 여기서 정한 왕관은 무기 부옵션으로 뒤집지 않는다.
 // 자동 최적화가 바꾸지 않는 주옵션 (2026-11-29): 야에 미코 왕관은 치확 고정.
 //   기본 파티에서 치피 왕관(63.9%/237.9%)과 치확 왕관(78.5%/195.6%)이 파티 DPS 0.07% 차이(오차)라 균형 잡힌 쪽으로 고정
-const MAIN_LOCK = { yaemiko: { circlet: 'cr' } };
+// 미탸 왕관 치확, 오데트 왕관 치피 고정 (사용자 지정, 2026-12-01): 기본값만 정해 두면 계산 후 자동 최적화가 바꿀 수 있다
+const MAIN_LOCK = { yaemiko: { circlet: 'cr' }, mitya: { circlet: 'cr' }, odette: { circlet: 'cd' } };
 const MAINS_DEF_CHAR = { sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' },
   diluc: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' }, dehya: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   klee: { sands: 'atk%', goblet: 'pyro%', circlet: 'cr' }, hutao: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
@@ -2456,6 +2457,8 @@ function memberCard(m, i, res, asm) {
   const fs = res && res.stats && res.stats[i];
   const f = (label, inner) => `<div class="f"><label>${label}</label>${inner}</div>`;
   const art = ART(m.gc);
+  // MAIN 표시: 계산 전에는 이름 바로 옆, 계산이 끝나 DPS가 나오면 DPS·비중 뒤로
+  const mainTag = asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : '';
   return `<div class="card mc" style="--el:${col}">
     <div class="art">
       ${art ? `<img src="${art}" alt="${esc(c.ko)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${esc(c.ko).slice(0, 1)}'}))">`
@@ -2463,9 +2466,10 @@ function memberCard(m, i, res, asm) {
     <div class="body">
     <div class="top">
       <div class="who">${esc(c.ko)}${c.est ? ' <span class="tag">추정</span>' : c.meas ? ' <span class="tag">직접 측정</span>' : c.wip ? ' <span class="tag">검토 중</span>' : ''}</div>
+      ${res ? '' : mainTag}
       <div class="dps"${res ? '' : ' style="visibility:hidden"'}>${res ? fmt(res.per[i]) : '0'}<span>DPS</span></div>
       ${share != null ? `<span class="share" title="파티 DPS 중 비중">${pc(share)}</span>` : ''}
-      ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : ''}
+      ${res ? mainTag : ''}
     </div>
     <div class="fields">
       ${f('무기', `<select onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = weapons.filter(w => w.rarity === r)
