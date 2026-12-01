@@ -66,7 +66,10 @@ h1{font-size:17px;margin:0 0 2px;font-weight:650;letter-spacing:-.2px}
 .hero .meta b{color:var(--tx);font-weight:600}
 
 /* 파티 카드: 캐릭터마다 가로로 긴 줄 하나 (위아래로 네 줄). 카드는 원소색, 왼쪽 일러스트, 오른쪽 설정 칸 */
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:6px}
+html.fit .wrap{padding-bottom:10px}
+.mc .body{display:flex;flex-direction:column}
+.mc .foot2{margin-top:auto!important;padding-top:4px}
 .card.mc{--el:#888;display:grid;grid-template-columns:184px minmax(0,1fr);padding:0;overflow:hidden;
   border:1px solid color-mix(in srgb,var(--el) 45%,var(--line));border-left:4px solid var(--el);
   background:linear-gradient(90deg,color-mix(in srgb,var(--el) 18%,var(--panel)) 0,var(--panel) 42%)}
@@ -2284,7 +2287,21 @@ function render() {
   const hero = h.slice(0, iCards), party = h.slice(iCards, iSum), summary = h.slice(iSum, iRot), rotSec = h.slice(iRot, iCfg), cfg = h.slice(iCfg);
   document.getElementById('app').innerHTML = hero
     + (view === 'rotation' ? summary + rotSec : view === 'calc' ? cfg + footer() : party);
+  fitCards();
 }
+/* 파티 화면: 카드 4개가 창 아래 끝까지 채우게 늘린다 (창이 작아 카드 내용이 더 크면 늘리지 않고 스크롤) */
+function fitCards() {
+  const g = document.querySelector('#app > .grid');
+  document.documentElement.classList.toggle('fit', !!g);
+  if (!g) return;
+  g.style.minHeight = '';
+  const z = parseFloat(getComputedStyle(document.querySelector('.wrap')).zoom) || 1;
+  const top = g.getBoundingClientRect().top + window.scrollY;
+  const pad = parseFloat(getComputedStyle(document.querySelector('.wrap')).paddingBottom) * z;
+  const h = Math.floor((window.innerHeight - top - pad) / z) - 1;
+  if (h > 0) g.style.minHeight = h + 'px';
+}
+window.addEventListener('resize', () => fitCards());
 /* 화면 전환: 주소의 #rotation, #about (뒤로 가기로 돌아올 수 있게) */
 const VIEWS = [['party', '파티'], ['rotation', '로테이션'], ['calc', '계산 조건']];
 const curView = () => { const v = location.hash.slice(1); return VIEWS.some(([k]) => k === v) ? v : 'party'; };
@@ -2446,7 +2463,7 @@ function memberCard(m, i, res, asm) {
     <div class="body">
     <div class="top">
       <div class="who">${esc(c.ko)}${c.est ? ' <span class="tag">추정</span>' : c.meas ? ' <span class="tag">직접 측정</span>' : c.wip ? ' <span class="tag">검토 중</span>' : ''}</div>
-      <div class="dps">${res ? fmt(res.per[i]) : '—'}<span>DPS</span></div>
+      <div class="dps"${res ? '' : ' style="visibility:hidden"'}>${res ? fmt(res.per[i]) : '0'}<span>DPS</span></div>
       ${share != null ? `<span class="share" title="파티 DPS 중 비중">${pc(share)}</span>` : ''}
       ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : ''}
     </div>
@@ -2461,9 +2478,9 @@ function memberCard(m, i, res, asm) {
       ${f('공간의 성배', `<select onchange="setMain(${i},'goblet',this.value)">${opt(goblets, m.mains.goblet)}</select>`)}
       ${f('이성의 왕관', `<select onchange="setMain(${i},'circlet',this.value)">${opt(CIRCLET, m.mains.circlet)}</select>`)}
     </div>
-    ${(() => { // 계산 전에도 같은 자리를 차지하도록 스탯 줄을 항상 그린다 (값은 계산 후에 채움)
-      const v = (k, fn) => fs ? fn(k === 'ele' ? fs[c.ele + '%'] || 0 : fs[k]) : '—';
-      return `<div class="stats">
+    ${(() => { // 계산 전에도 같은 자리를 차지하도록 스탯 줄을 항상 그린다 (계산 전에는 보이지 않게, 값은 계산 후에 채움)
+      const v = (k, fn) => fs ? fn(k === 'ele' ? fs[c.ele + '%'] || 0 : fs[k]) : '0';
+      return `<div class="stats"${fs ? '' : ' style="visibility:hidden"'}>
       <span>HP<b>${v('hp', fmt)}</b></span><span>공격력<b>${v('atk', fmt)}</b></span><span>방어력<b>${v('def', fmt)}</b></span>
       <span>원소 마스터리<b>${v('em', fmt)}</b></span><span>치명타 확률<b>${v('cr', pc)}</b></span><span>치명타 피해<b>${v('cd', pc)}</b></span>
       <span>원소 충전 효율<b>${v('er', pc)}</b></span><span>${c.ele ? ELE[c.ele][0] + ' 피해' : '피해'}<b>${v('ele', pc)}</b></span>
