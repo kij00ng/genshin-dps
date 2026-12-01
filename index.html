@@ -1925,6 +1925,44 @@ async function loadKqm() {
 }
 const teamKey = st => st.members.map(m => m.gc).slice().sort().join(',');
 const kqmFor = st => KQM ? KQM[teamKey(st)] || null : null;
+/* 무기·성유물 선택 목록 줄이기: KQM DB 설정에서 많이 쓴 무기·4세트만 (2번 이상, 많이 쓴 순 최대 12개, 지금 고른 것은 항상 포함).
+   이 캐릭터의 설정이 10개 이상이면 그 캐릭터 기록만, 적으면(새 캐릭터) 비슷한 캐릭터들의 기록을 더한다:
+   무기는 무기 종류·주 스탯(공격력/HP/방어력/원소 마스터리)이 같은 캐릭터, 성유물은 원소가 같은 캐릭터.
+   후보가 4개 미만이면 줄이지 않는다. 목록 끝의 "전체 보기"를 고르면 그 캐릭터는 전체 목록을 보여 준다 */
+let KQMCNT = null;
+const USAGE = {}, FULL = new Set();
+function usageOf(gc, kind) {
+  if (FULL.has(gc + '|' + kind) || !KQM || !CH[gc]) return null;
+  if (!KQMCNT) {
+    KQMCNT = {};
+    for (const k in KQM) for (const b of KQM[k].builds || []) {
+      const t = KQMCNT[b.gc] || (KQMCNT[b.gc] = { n: 0, w: {}, s: {} }); t.n++;
+      if (b.weapon && WP[b.weapon]) t.w[b.weapon] = (t.w[b.weapon] || 0) + 1;
+      const four = (b.sets || []).find(([, x]) => x >= 4);
+      if (four && ST[four[0]]) t.s[four[0]] = (t.s[four[0]] || 0) + 1;
+    }
+  }
+  const key = gc + '|' + kind;
+  if (!(key in USAGE)) {
+    const c = CH[gc], own = KQMCNT[gc] || { n: 0, w: {}, s: {} }, sum = {};
+    const add = (o, wt) => { for (const g in o) sum[g] = (sum[g] || 0) + o[g] * wt; };
+    if (own.n >= 10) add(own[kind], 1);
+    else {
+      add(own[kind], 5);
+      for (const g in KQMCNT) { const d = CH[g]; if (!d || g === gc) continue;
+        if (kind === 'w' ? d.weapon === c.weapon && d.scale === c.scale : d.ele === c.ele) add(KQMCNT[g][kind], 1); }
+    }
+    const top = Object.entries(sum).filter(([, n]) => n >= 2).sort((x, y) => y[1] - x[1]).slice(0, 12).map(([g]) => g);
+    USAGE[key] = top.length >= 4 ? new Set(top) : null;
+  }
+  return USAGE[key];
+}
+/* "전체 보기"를 고른 뒤: 전체 목록으로 다시 그리고 그 선택 창을 바로 연다 */
+function showAll(i, kind) {
+  FULL.add(state.members[i].gc + '|' + kind); render();
+  const el = document.querySelector(`[data-pick="${kind}${i}"]`);
+  if (el) { try { el.focus(); el.showPicker(); } catch (e) {} }
+}
 const isFinite_ = t => !GC3.isLooping(t);
 
 /* 로테이션 고르기: 자동이면 다듬은 프리셋 > KQM DB > 자동 조립 */
@@ -2428,6 +2466,8 @@ function memberCard(m, i, res, asm) {
   const c = CH[m.gc];
   const col = ELE[c.ele] ? ELE[c.ele][1] : '#ccc';
   const weapons = D.weapons.filter(w => w.type === c.weapon);
+  const wTop = usageOf(m.gc, 'w');
+  const wlist = wTop ? weapons.filter(w => wTop.has(w.gc) || w.gc === m.weapon) : weapons;
   const set4 = m.sets.length === 1 || m.sets[0] === m.sets[1];
   const subs = subsOf(m);
   const goblets = [c.ele ? c.ele + '%' : null, 'phys%', 'hp%', 'atk%', 'def%', 'em', ...ELE_ORDER.filter(e => e !== c.ele).map(e => e + '%')].filter(Boolean);
@@ -2448,12 +2488,12 @@ function memberCard(m, i, res, asm) {
       ${asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 파티 편성에서 바꿀 수 있습니다">MAIN</span>` : ''}
     </div>
     <div class="fields">
-      ${f('무기', `<select onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = weapons.filter(w => w.rarity === r)
+      ${f('무기', `<select data-pick="w${i}" onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = wlist.filter(w => w.rarity === r)
         .sort((a, b) => a.ko.localeCompare(b.ko, 'ko'));
-        return g.length ? `<optgroup label="${r}성">${g.map(w => `<option value="${w.gc}" ${w.gc === m.weapon ? 'selected' : ''}>${esc(w.ko)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select>`)}
+        return g.length ? `<optgroup label="${r}성">${g.map(w => `<option value="${w.gc}" ${w.gc === m.weapon ? 'selected' : ''}>${esc(w.ko)}</option>`).join('')}</optgroup>` : ''; }).join('')}${wTop ? `<option value="more">전체 무기 보기 (${weapons.length}개)…</option>` : ''}</select>`)}
       ${f('재련', `<select onchange="setM(${i},'refine',+this.value)">${range(1, 5).map(r => `<option value="${r}" ${r === m.refine ? 'selected' : ''}>${r}단계</option>`).join('')}</select>`)}
       ${f('운명의 자리', `<select onchange="setM(${i},'cons',+this.value)">${range(0, 6).map(n => `<option value="${n}" ${n === m.cons ? 'selected' : ''}>${n}단계</option>`).join('')}</select>`)}
-      ${f('성유물', `<select onchange="setSetChoice(${i},this.value)">${setChoiceOpts(m, c)}</select>`)}
+      ${f('성유물', `<select data-pick="s${i}" onchange="setSetChoice(${i},this.value)">${setChoiceOpts(m, c)}</select>`)}
       ${f('시간의 모래', `<select onchange="setMain(${i},'sands',this.value)">${opt(SANDS, m.mains.sands)}</select>`)}
       ${f('공간의 성배', `<select onchange="setMain(${i},'goblet',this.value)">${opt(goblets, m.mains.goblet)}</select>`)}
       ${f('이성의 왕관', `<select onchange="setMain(${i},'circlet',this.value)">${opt(CIRCLET, m.mains.circlet)}</select>`)}
@@ -2506,10 +2546,13 @@ function setChoiceOpts(m, c) {
   });
   // 지금 2+2가 위 네 가지가 아니면(KQM 설정의 다른 조합 등) 그대로 하나 넣어 둔다
   const extra = curKey && !found ? `<option value="2:${m.sets.join(',')}" selected>${m.sets.map(g => esc(p2ko((ST[g] && ST[g].p2) || g))).join(' + ')}</option>` : '';
-  return `<optgroup label="4세트">${D.sets.map(s => `<option value="4:${s.gc}" ${set4 && s.gc === m.sets[0] ? 'selected' : ''}>${esc(s.ko)}</option>`).join('')}</optgroup>`
-    + `<optgroup label="2+2세트">${extra}${pairs.join('')}</optgroup>`;
+  const sTop = usageOf(m.gc, 's');
+  const list = sTop ? D.sets.filter(s => sTop.has(s.gc) || (set4 && s.gc === m.sets[0])) : D.sets;
+  return `<optgroup label="4세트">${list.map(s => `<option value="4:${s.gc}" ${set4 && s.gc === m.sets[0] ? 'selected' : ''}>${esc(s.ko)}</option>`).join('')}</optgroup>`
+    + `<optgroup label="2+2세트">${extra}${pairs.join('')}</optgroup>`
+    + (sTop ? `<option value="more">전체 4세트 보기 (${D.sets.length}개)…</option>` : '');
 }
-window.setSetChoice = (i, v) => { state.members[i].sets = v.slice(2).split(','); render(); };
+window.setSetChoice = (i, v) => { if (v === 'more') return showAll(i, 's'); state.members[i].sets = v.slice(2).split(','); render(); };
 
 /* ---- 이벤트 ---- */
 window.setChar = (i, gc) => { state.adaptLow = false;
@@ -2519,7 +2562,7 @@ window.setChar = (i, gc) => { state.adaptLow = false;
 };
 window.setM = (i, k, v) => { state.members[i][k] = v; render(); };
 // 무기를 바꾸면 재련도 그 무기의 기본값으로 (5성 1단계, 4성 이하 5단계) — 이전 무기의 재련이 그대로 남지 않게
-window.setWeapon = (i, gc) => { const m = state.members[i]; m.weapon = gc; m.weaponSet = true; m.refine = WP[gc] && WP[gc].rarity >= 5 ? 1 : 5; render(); };
+window.setWeapon = (i, gc) => { if (gc === 'more') return showAll(i, 'w'); const m = state.members[i]; m.weapon = gc; m.weaponSet = true; m.refine = WP[gc] && WP[gc].rarity >= 5 ? 1 : 5; render(); };
 window.setMain = (i, slot, v) => { const m = state.members[i]; m.mains[slot] = v; m.mainsAuto = false; if (isAuto(m)) { m.subs = null; m.subsSrc = 'default'; } else resetSubsIfCapped(i); render(); };
 window.setTalent = (i, k, v) => { state.members[i].talents[k] = v; render(); };
 window.setSetMode = (i, v) => { const m = state.members[i]; m.sets = v === '4' ? [m.sets[0]] : [m.sets[0], m.sets[1] && m.sets[1] !== m.sets[0] ? m.sets[1] : 'gladiatorsfinale']; render(); };
