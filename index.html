@@ -48,9 +48,9 @@ body{margin:0;background:var(--bg);color:var(--tx);
 a{color:var(--acc)}
 .wrap{max-width:1560px;margin:0 auto;padding:10px 14px 60px}
 /* 넓은 화면은 페이지를 통째로 키워 화면을 채운다 (글자·칸·초상화가 같은 비율로 커진다) */
-@media (min-width:1400px){ .wrap,.modal .inner{zoom:1.12} }
-@media (min-width:1700px){ .wrap,.modal .inner{zoom:1.22} }
-@media (min-width:2200px){ .wrap,.modal .inner{zoom:1.4} }
+@media (min-width:1400px){ .wrap,.modal .inner{zoom:1.12} :root{--z:1.12} }
+@media (min-width:1700px){ .wrap,.modal .inner{zoom:1.22} :root{--z:1.22} }
+@media (min-width:2200px){ .wrap,.modal .inner{zoom:1.4} :root{--z:1.4} }
 h1{font-size:17px;margin:0 0 2px;font-weight:650;letter-spacing:-.2px}
 .sub{color:var(--tx2);font-size:12.5px;margin-bottom:14px}
 
@@ -200,6 +200,13 @@ tbody tr:hover{background:var(--hover)}
 .modal h2{margin:0 0 3px;font-size:15px}
 .modal .close{position:sticky;top:0;float:right}
 .scroll{max-height:62vh;overflow:auto;margin-top:10px}
+/* 창이 화면 높이를 넘지 않게: 제목·설명은 그대로, 표(.scroll)만 안에서 스크롤 (확대 비율 --z만큼 나눠야 실제 화면 높이) */
+.modal .inner{display:flex;flex-direction:column;max-height:calc((100vh - 56px) / var(--z,1));position:relative}
+.modal .close{position:absolute;top:14px;right:16px;float:none;z-index:1}
+.modal h2{padding-right:60px}
+#modalBody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+#modalBody > *{flex:none}
+#modalBody > .scroll{flex:1 1 auto;min-height:80px;max-height:none}
 .foot{margin-top:26px;font-size:11.5px;color:var(--tx3);line-height:1.8;
   border-top:1px solid var(--line);padding-top:12px}
 @media(max-width:560px){
