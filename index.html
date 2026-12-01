@@ -230,8 +230,10 @@ tbody tr:hover{background:var(--hover)}
 @media(max-width:720px){.tlrow>label{width:110px;font-size:10px}}
 .mini-btn{font:inherit;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx);cursor:pointer;white-space:nowrap}
 .mini-btn:hover{background:var(--miniHover)}
-.cfg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 34px}
-.cfg .row{margin:0}
+.cfg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.cfg .row{margin:0;gap:7px}
+.cfg .row > label{width:auto!important}
+.cfg input[type=number]{width:72px!important}
 .cfg .note{flex-basis:100%}
 .cfg input[type=number]{flex:none;width:90px}
 .cfg .unit{font-size:11px;color:var(--tx3);white-space:nowrap}
