@@ -1177,13 +1177,11 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     //   예전 블록(E·Q·평타 12초) 대비 오데트·파루잔·보댜니차 파티 +1.5%. 강공격을 사이사이 끼우는 순서(E·강·E·강·E·Q…)는 -0.4%
     vesna: {"step": ["let vk = 0;", "while .$.skill.ready == 0 && vk < 40 { wait(6); vk = vk + 1; }", "if .$.skill.ready { $ skill; }",
       "while .$.lv3_left > 0 { if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }"], "reps": 1},
-    // 미탸: 첫 서포터(보통 오데트) 뒤에 들어와 비콘이 있으면 특수 강공격, E를 짧게 눌러 안정 융합로를 깔아 둔다 →
-    //   남은 서포터가 도는 동안 융합로가 번개를 묻혀 별 초전도·비콘이 쌓인다 → 6초 안에 돌아와 E를 다시 눌러 과부하로 바꾸고
-    //   비콘이 있으면 특수 강공격, 원소폭발(비콘 3) → 강공격 (유튜브 고양이 아지트 「미탸 메인딜 사이클」, 김핑퐁 15강공 영상).
-    //   예전 블록(꾹 E 후 강공격) 대비 오데트·발레리·설탕 파티 +32% (11.2만 → 14.8만)
-    mitya: {"step": ["if .$.can_switch && .$.steady { $ skill[change=1]; }", "if .$.skill.ready && .$.overload == 0 { $ skill[hold=1]; }",
-      "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 8,
-      "mid": ["if .$.overload && .$.beacons >= 2 { $ charge; }", "if .$.skill.ready { $ skill; }"]},
+    // 미탸: 꾹 E(과부하 융합로) → 비콘이 있으면 특수 강공격, 없으면 원소폭발(비콘 3), 그것도 없으면 평타. 필드 8초.
+    //   파티 칸 순서에 기대는 사이클(첫 서포터 뒤에 E를 짧게 눌러 두고 6초 안에 돌아와 바꾸기, 14.8만)은 쓰지 않는다(사용자 지정).
+    //   예전 블록(원소폭발 → 꾹 E → 강공격, 12초) 대비 오데트·발레리·설탕 파티 +14.6% (11.7만 → 13.4만, 같은 엔진 v28)
+    mitya: {"step": ["if .$.skill.ready { $ skill[hold=1]; }",
+      "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 8},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   const DEF_SUPPORT = ['if .$.skill.ready { $ skill; }', Q];
@@ -1240,11 +1238,6 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     sup.forEach((i, n) => {
       L.push(`  # ${team[i].ko || team[i].gc}`);
       supportLines(team[i].gc, n, team[d].gc).forEach(l => L.push('  ' + l));
-      // mid: 메인 딜러가 첫 서포터 뒤에 잠깐 들어와 하는 행동 (예: 미탸가 오데트 뒤에 E를 짧게 눌러 두고, 남은 서포터가 도는 6초 안에 돌아와 융합로를 바꾼다)
-      if (n === 0 && block(team[d].gc).mid) {
-        L.push(`  # ${team[d].ko || team[d].gc} (중간)`);
-        sub(block(team[d].gc).mid, team[d].gc).forEach(l => L.push('  ' + l));
-      }
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
     driverLines(team[d].gc, opt.field).forEach(l => L.push('  ' + l));
