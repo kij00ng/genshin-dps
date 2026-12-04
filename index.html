@@ -2609,7 +2609,7 @@ const QUICK = 20;
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 4;   // 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 5;   // 5: 10위까지만 끝까지 계산(나머지 ≈ 추정치), 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
@@ -2759,7 +2759,9 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         <td class="n" style="color:var(--tx3);font-size:10.5px">${st ? fmt(1.96 * st.se) + (ap ? ` <span title="${QUICK}회만 계산">(${QUICK}회)</span>` : '') : ''}</td>
         <td class="n ${has(x) && b ? cls(x.v / b - 1) : ''}">${has(x) && b ? sign(x.v / b - 1) : ''}</td>
         <td>${x.cur ? '<span class="tag cur">현재</span>' : `<button class="mini-btn" onclick="applyPatch(${i},${x.pid})">적용</button>`}</td></tr>`; }).join('')}</tbody></table>
-      ${twoPhase ? `<div class="note" style="border:0">후보가 많아서 먼저 모두 짧게 계산한 뒤, 상위 8개와 1등과의 차이가 5% 안인 후보(최대 16개)만 ${state.iters}회 끝까지 계산합니다. <b>≈</b>가 붙은 값은 짧게 계산한 값${refit ? '(원충만 맞춤)' : `(${QUICK}회)`}이라 덜 정확합니다.</div>` : ''}`, true);
+      ${twoPhase ? (() => { const est = list.filter(x => !x.res && x.q && x.q.dps > 0).map(x => 1.96 * x.q.se / x.q.dps).sort((a, b) => a - b);
+        const err = est.length ? est[est.length >> 1] : null;
+        return `<div class="note" style="border:0">10위보다 낮은 순위는 계산 속도를 위해 짧게(${QUICK}회) 계산한 추정치(<b>≈</b>)이며, 오차가 ${err != null ? `약 ±${(err * 100).toFixed(1)}%` : '조금'} 있습니다.</div>`; })() : ''}`, true);
   };
   let dq = false;
   const soon = () => { if (dq) return; dq = true; setTimeout(() => { dq = false; draw(); }, 150); };
@@ -2835,8 +2837,9 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   rows.forEach(r => { if (r.group != null) (groups[r.group] = groups[r.group] || []).push(r); });
   Object.values(groups).forEach(g => { const best = g.reduce((a, c) => qv(c) > qv(a) ? c : a); g.forEach(r => { if (r !== best && !r.cur) r.hidden = true; }); });
   const order = rows.filter(r => !r.res && r.q && !r.hidden).sort((a, c) => qv(c) - qv(a));
-  // 상위 8개 + 1등과 5% 안쪽인 것, 합쳐서 최대 16개만 (후보가 비슷한 캐릭터는 60개 가까이가 8% 안에 들어 10분 넘게 걸렸다)
-  order.forEach((r, k) => { if (k < 8 || (k < 16 && qv(r) >= best * 0.95)) full(r); else r.quickOnly = true; });
+  // 짧은 계산 상위 10개만 끝까지 계산하고, 나머지(10위 아래)는 짧게 잰 추정치(≈)로 둔다 (계산 속도)
+  // 지금 장비(항상 끝까지 계산)를 포함해 10개
+  order.forEach((r, k) => { if (k < 9) full(r); else r.quickOnly = true; });
   launched = true; maybeSave();
   soon();
 }
