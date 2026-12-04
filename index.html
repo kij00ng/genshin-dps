@@ -2260,7 +2260,7 @@ function render() {
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
     ${rot.kind !== 'custom' ? `<div class="note" style="border:0">gcsim 로테이션 문법(gcsl)으로 적혀 있습니다. ${customOf(state)
         ? '이 파티에서 직접 편집해 둔 로테이션이 있습니다. <b>직접 편집</b>을 누르면 그 내용을 불러옵니다.'
-        : '고치려면 <b>직접 편집</b>을 누르세요. 지금 내용을 그대로 가져와 편집을 시작합니다.'}</div>`
+        : '고치려면 <b>직접 편집</b>을 누르세요.'}</div>`
       : `<div class="note" style="border:0">편집한 뒤 입력 칸 바깥을 누르면 적용됩니다. 문법 오류가 있으면 맨 위 파티 DPS 옆에 표시됩니다.
         편집한 내용은 이 브라우저에 파티별로 저장되고, 자동 선택에서도 비교 대상에 들어갑니다.${customOf(state) ? ' <button class="mini-btn" onclick="clearCustom()">편집 내용 지우기</button>' : ''}</div>`}
   </div></section>`;
