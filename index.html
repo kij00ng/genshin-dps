@@ -2911,9 +2911,8 @@ window.showSets = async (i) => {
 window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
-    '0~6단계를 모두 같은 로테이션으로 비교합니다. 높은 단계가 낮은 단계보다 DPS가 낮게 나오면 그 단계가 손해라는 뜻이 아니라, <b>로테이션을 그 단계에 맞게 바꿔야 한다는 뜻</b>입니다. 이때는 낮은 단계와 같은 값으로 표시하고, 실제로 계산한 값은 옆에 따로 적습니다. '
-      + (rankRefits(i) ? '단계마다 이 캐릭터의 부옵션만 새로 맞춥니다(주옵션과 다른 파티원 장비는 그대로). ' : '')
-      + rankHow(),
+    '0~6단계를 같은 로테이션으로 비교합니다. 높은 단계가 더 낮게 나오면 그 단계에 맞는 로테이션이 따로 필요하다는 뜻이라, 낮은 단계와 같은 값으로 표시하고 실제 값은 옆에 적습니다.'
+      + (rankRefits(i) ? ' 단계마다 효과로 생기는 스탯 불균형을 부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : ''),
     [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons', light: true });
 };
 window.showDetail = (i) => {
