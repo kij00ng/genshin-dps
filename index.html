@@ -2474,7 +2474,7 @@ function memberCard(m, i, res, asm) {
       <div class="dps"${res ? '' : ' style="visibility:hidden"'}>${res ? fmt(res.per[i]) : '0'}<span>DPS</span></div>
       ${share != null ? `<span class="share" title="파티 DPS 중 비중">${pc(share)}</span>` : ''}
       ${res ? mainTag : ''}
-      <span class="slot">${i + 1}번 칸 <button class="mini-btn" ${i === 0 ? 'disabled' : ''} title="앞 칸으로" onclick="moveSlot(${i},-1)">▲</button><button class="mini-btn" ${i === 3 ? 'disabled' : ''} title="뒤 칸으로" onclick="moveSlot(${i},1)">▼</button></span>
+      <span class="slot"><button class="mini-btn" ${i === 0 ? 'disabled' : ''} title="앞 칸으로" onclick="moveSlot(${i},-1)">▲</button><button class="mini-btn" ${i === 3 ? 'disabled' : ''} title="뒤 칸으로" onclick="moveSlot(${i},1)">▼</button></span>
     </div>
     <div class="fields">
       ${f('무기', `<select onchange="setWeapon(${i},this.value)">${[5, 4, 3, 2, 1].map(r => { const g = weapons.filter(w => w.rarity === r)
