@@ -1921,6 +1921,8 @@ try {
     state.driver = 0;
   }
 } catch (e) {}
+// 자동 최적화는 항상 켠다 (계산 조건에서 끄는 칸을 없앴다, 2026-12-04). 예전에 꺼 두고 저장한 값도 다시 켠다
+state.autoER = true;
 /* 캐릭터별 장비 기억 (이 브라우저). 파티에서 빠졌다가 다시 들어와도 마지막 설정(무기·재련·성유물·주옵션·운명의 자리)으로 시작한다.
    자동으로 맞춘 부옵션은 파티마다 달라서 다시 맞춘다. 처음 고르는 캐릭터는 기본 장비. */
 let GEAR = {};
@@ -2297,7 +2299,6 @@ function render() {
     ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '%')}
     ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초')}
     ${num('반복 횟수', 'iters', 20, 1000, 10, '회')}
-    <div class="row"><label>자동 최적화</label><input type="checkbox" ${state.autoER !== false ? 'checked' : ''} onchange="setAutoER(this.checked)"></div>
     <div class="note" style="margin-top:12px"><b>고정 조건</b><br>
       · 캐릭터와 무기는 90레벨, 특성은 모두 10레벨입니다.<br>
       · 적은 1명이고 쓰러지지 않습니다.<br>
