@@ -2720,8 +2720,8 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     return Object.assign({}, x, { st, gcsl: g, cur, res: cur || !refit ? GCPOOL.cached(g) : null, pid: PATCH.push(x.patch) - 1 });
   });
   const twoPhase = !opts.monotone && rows.length > 10 && state.iters > QUICK;
-  // 표의 "주옵션도 바꿈" 표시: 모래는 표시하지 않는다(사용자 지정)
-  const SLOT = { goblet: '성배', circlet: '왕관' };
+  // 표의 "주옵션도 바꿈" 표시: 모래·왕관은 표시하지 않는다(사용자 지정)
+  const SLOT = { goblet: '성배' };
   const mainsDiff = r => r.cur ? '' : Object.keys(SLOT).filter(k => r.st.members[i].mains[k] !== state.members[i].mains[k])
     .map(k => `${SLOT[k]} ${STAT_KO[r.st.members[i].mains[k]] || r.st.members[i].mains[k]}`).join(' · ');
   let pending = 0, fromCache = 0;
@@ -2878,7 +2878,7 @@ window.showWeapons = (i) => {
   });
   rankRun(i, cands, `${c.ko} — 무기 순위`, '같은 종류의 3성 이상 무기를 모두 비교합니다. 5성은 1재련, 4성·3성은 5재련 기준이며, 지금 든 무기는 현재 재련 단계로 계산합니다.'
     + (rankRefits(i) ? ' 무기마다 부옵션과 추가 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : ''),
-    [['무기', x => `${esc(x.w.ko)} <span class="tag">${x.patch.refine}재련</span>${x.circ && x.circ !== m.mains.circlet ? ` <span class="tag">왕관 ${x.circ === 'cr' ? '치확' : '치피'}</span>` : ''}`], ['부옵션', x => esc(x.w.sub || '')]],
+    [['무기', x => `${esc(x.w.ko)} <span class="tag">${x.patch.refine}재련</span>`], ['부옵션', x => esc(x.w.sub || '')]],
     { kind: 'weapons' });
 };
 window.showSets = async (i) => {
