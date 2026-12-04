@@ -268,6 +268,16 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
   const SUB_KEYS = ['hp', 'atk', 'def', 'hp%', 'atk%', 'def%', 'er', 'em', 'cr', 'cd'];
   const FIXED = 2, LIQUID = 20, CAP = 10;
   const mainVal = k => /%$/.test(k) && !MAIN5[k] ? 0.466 : MAIN5[k];
+  // 4성이 최대인 세트(교관·노름꾼 등)는 4성 +16 성유물로 계산한다: 주옵션은 5성 +20의 약 74.7%
+  // (HP 3571/4780, 공격력 232/311, 공격력% 34.8/46.6), 부옵션 수치는 약 80%.
+  // 4세트면 꽃·깃털·모래·성배가 4성이고 왕관(남는 한 부위)은 5성, 2+2면 4성 세트 하나당 꽃·깃털 순으로 2부위.
+  let FOUR = new Set();
+  const R4MAIN = 0.7465, R4SUB = 0.8;
+  const fourPieces = m => {
+    const four = m.sets.length === 1 || m.sets[0] === m.sets[1];
+    if (four) return FOUR.has(m.sets[0]) ? 4 : 0;
+    return m.sets.filter(g => FOUR.has(g)).length * 2;
+  };
   const num = v => (Math.round(v * 1e5) / 1e5).toString();
 
   // 유동 굴림 상한: 10 - 2 × (같은 주옵션 부위 수)   (gcsim 최적화기와 같은 규칙)
@@ -310,11 +320,14 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     L.push(`${k} add weapon="${m.weapon}" refine=${m.refine} lvl=90/90;`);
     if (m.sets.length === 1 || m.sets[0] === m.sets[1]) L.push(`${k} add set="${m.sets[0]}" count=4;`);
     else for (const s of m.sets) L.push(`${k} add set="${s}" count=2;`);
-    const main = { hp: 4780, atk: 311 };
-    for (const s of [m.mains.sands, m.mains.goblet, m.mains.circlet]) if (mainVal(s)) main[s] = (main[s] || 0) + mainVal(s);
+    const n4 = fourPieces(m);
+    const r = idx => idx < n4 ? R4MAIN : 1;   // 부위 순서: 꽃, 깃털, 모래, 성배, 왕관
+    const main = { hp: 4780 * r(0), atk: 311 * r(1) };
+    [m.mains.sands, m.mains.goblet, m.mains.circlet].forEach((s, j) => { if (mainVal(s)) main[s] = (main[s] || 0) + mainVal(s) * r(j + 2); });
     L.push(`${k} add stats ` + Object.entries(main).map(([s, v]) => `${s}=${num(v)}`).join(' ') + ';');
     const subs = m.subs || {};
-    L.push(`${k} add stats ` + SUB_KEYS.map(s => `${s}=${SUB5[s]}*${FIXED + (subs[s] || 0)}`).join(' ') + ';');
+    const sf = 1 - (1 - R4SUB) * n4 / 5;
+    L.push(`${k} add stats ` + SUB_KEYS.map(s => `${s}=${num(SUB5[s] * sf)}*${FIXED + (subs[s] || 0)}`).join(' ') + ';');
     return L;
   }
 
@@ -512,7 +525,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     });
   }
 
-  const API = { isLooping, adaptRotation, toGcsl, summarize, merge, defaultSubs, liquidCaps, SUB_KEYS, SUB5, MAIN5, LIQUID };
+  const setFourStar = list => { FOUR = new Set(list); };
+  const API = { isLooping, adaptRotation, toGcsl, summarize, merge, defaultSubs, liquidCaps, setFourStar, SUB_KEYS, SUB5, MAIN5, LIQUID };
   if (typeof module !== 'undefined') module.exports = API;
   root.GC3 = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -1745,6 +1759,7 @@ self.onmessage = async (e) => {
    원신 파티 DPS — 아무 4명이나 골라 gcsim으로 계산
    ===================================================================== */
 const D = DATA3;
+GC3.setFourStar(D.sets.filter(s => s.rarity === 4).map(s => s.gc));
 const CH = Object.fromEntries(D.chars.filter(c => c.gc).map(c => [c.gc, c]));
 const WP = Object.fromEntries(D.weapons.map(w => [w.gc, w]));
 const ST = Object.fromEntries(D.sets.map(s => [s.gc, s]));
@@ -2609,7 +2624,7 @@ const QUICK = 20;
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 4;   // 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 5;   // 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
@@ -2884,12 +2899,13 @@ window.showWeapons = (i) => {
 window.showSets = async (i) => {
   const m = state.members[i], c = CH[m.gc];
   const title = `${c.ko} — 성유물 순위`;
-  const cands = D.sets.filter(s => s.rarity >= 5).map(s => ({ s, patch: { sets: [s.gc] } }));
+  const cands = D.sets.filter(s => s.rarity >= 4).map(s => ({ s, patch: { sets: [s.gc] } }));
   const cur2 = m.sets.length === 2 && m.sets[0] !== m.sets[1] ? m.sets.map(twoKey).sort().join('|') : null;
   samePairs().filter(p => p.sets.map(twoKey).sort().join('|') !== cur2)
     .forEach(p => cands.push({ s: { ko: p.label, p4: '' }, two: true, patch: { sets: p.sets.slice() } }));
   if (cur2) cands.unshift({ s: { ko: m.sets.map(g => p2ko(ST[g].p2 || ST[g].ko)).join(' + '), p4: '' }, patch: { sets: m.sets.slice() } });
-  rankRun(i, cands, title, '5성 성유물의 4세트 효과를 모두 비교합니다. 2+2세트는 공격력+공격력처럼 2세트 효과가 같은 것끼리 맞춘 조합(공격력·HP·원소 마스터리·방어력)만 넣었습니다. ' + rankSub(i),
+  rankRun(i, cands, title, '모든 성유물 세트의 4세트 효과를 비교하고, 2+2세트는 2세트 효과가 같은 것끼리 맞춘 조합(공격력·HP·원소 마스터리·방어력)만 넣었습니다. 4성이 최대인 세트는 4성 성유물 스탯으로 계산합니다.'
+    + (rankRefits(i) ? ' 세트마다 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : ''),
     [['세트', x => esc(x.s.ko)]], { kind: 'sets' });
 };
 window.showCons = (i) => {
