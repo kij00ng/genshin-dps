@@ -2623,6 +2623,8 @@ function llmGuide() {
 - [원하는 사이클]에 적힌 동작만, 적힌 순서와 횟수 그대로 써. 적혀 있지 않은 원소폭발·스킬·일반 공격·대시 등은 절대 더하지 마.
   원소폭발(q)을 적지 않은 캐릭터는 원소폭발을 쓰지 않는다. 아래 [캐릭터별 동작 예시]나 [참고] 로테이션에 있는 동작도 더하지 마.
 - 간단한 표기를 읽는 법: e 스킬, E 또는 꾹e 스킬 길게 누르기, q 원소폭발, eee 스킬 3번, 강공 강공격, 평3 일반 공격 3타, 쉼표로 캐릭터 구분, "반복"은 while 1로 반복.
+  띄어 쓰지 않고 붙여 써도 같다 (e강공qe강공 = 스킬, 강공격, 원소폭발, 스킬, 강공격). 따로 말이 없으면 적힌 사이클 전체를 while 1로 계속 반복한다.
+  캐릭터 이름은 줄여 쓸 수 있다 (예: 미코 = 야에 미코). [파티]에서 찾아 gcsim 이름으로 바꿔.
 - 한손검·장병기 캐릭터의 강공격 앞에 일반 공격이 없을 때만 엔진 규칙 때문에 \`attack\` 1타를 넣는 것은 괜찮다.
 - 시간으로 정하라는 말이 있을 때만 \`let t = f(); while f() - t < 600 { ... }\` (600프레임 = 10초) 모양을 써.
 - 강공격·스킬 등에 대괄호 매개변수가 붙은 캐릭터는 [캐릭터별 동작 예시]의 매개변수를 그대로 써 (예: 길게 누르는 강공격). 매개변수를 지어내지 마.
@@ -2638,16 +2640,17 @@ ${ex || '- (없음)'}
 ${cur.length > 3000 ? cur.slice(0, 3000) + '\n# …(생략)' : cur}
 -----
 
-[원하는 사이클]
-(여기에 원하는 사이클을 적기. 예: 서포터들 스킬 쓰고 메인 딜러가 스킬, 강공격 3번, 원소폭발)`;
+[원하는 사이클] (이 글 바로 아래에 적은 것이 원하는 사이클이야. 예: 미코 eee, 오데트 ee, 미탸 e, 산드로네 e강공qe강공e강공)
+`;
 }
 function llmBox() {
-  return `<details style="margin-top:10px" ${state.llmOpen ? 'open' : ''} ontoggle="state.llmOpen = this.open">
-    <summary style="cursor:pointer"><b>LLM에게 줄 gcsim 문법 설명</b></summary>
-    <div class="note" style="border:0">아래 글을 복사해 ChatGPT·Gemini·Claude 같은 LLM에 붙여 넣고, 맨 아래 [원하는 사이클]을 고쳐 보내세요. 받은 코드를 <b>직접 편집</b> 칸에 붙여 넣으면 됩니다. 지금 파티의 gcsim 이름과 캐릭터별 동작 예시가 함께 들어 있습니다.
-      <button class="mini-btn" onclick="copyLlmGuide()">복사</button> <span id="llmMsg"></span></div>
-    <textarea readonly spellcheck="false" style="width:100%;min-height:260px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(llmGuide())}</textarea>
-  </details>`;
+  return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+    <b>LLM으로 로테이션 짜기</b> <button class="mini-btn" onclick="copyLlmGuide()">문법 설명 복사</button> <span id="llmMsg" style="font-size:12px;color:var(--tx2)"></span>
+    <div class="note" style="border:0;margin-top:4px;padding-top:0">
+      · <b>문법 설명 복사</b>를 눌러 ChatGPT·Gemini·Claude 같은 LLM에 붙여 넣고, 그 아래에 원하는 사이클을 적어 함께 보내면 됩니다.<br>
+      · 예) <b>미코 eee, 오데트 ee, 미탸 e, 산드로네 e강공qe강공e강공</b><br>
+      · 받은 코드는 <b>직접 편집</b>을 누른 뒤 위 칸에 붙여 넣으면 됩니다. 복사한 글에는 지금 파티의 gcsim 이름과 캐릭터별 동작 예시가 들어 있어, 파티를 바꾸면 다시 복사해야 합니다.</div>
+  </div>`;
 }
 window.copyLlmGuide = async () => {
   const text = llmGuide(), msg = document.getElementById('llmMsg');
