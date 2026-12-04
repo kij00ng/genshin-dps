@@ -1891,6 +1891,7 @@ try {
 state.autoER = true;
 // "다듬은 프리셋" 로테이션은 없앴다(2026-12-04). 그 방식을 골라 저장했으면 자동 선택으로
 if (state.rotMode === 'preset') state.rotMode = 'auto';
+state.kqmSel = {};   // KQM 후보 고르기 버튼을 없앴으므로 예전에 고른 것은 지운다
 /* 직접 편집한 로테이션은 파티(4명 조합)별로 기억한다 (state.customs, 2026-12-04). 예전처럼 한 칸에만 저장돼 있던 편집 내용은 지금 파티의 것으로 옮긴다 */
 if (!state.customs || typeof state.customs !== 'object') state.customs = {};
 if (state.rotMode === 'custom' && (state.rotCustom || '').trim()) {
@@ -1952,7 +1953,8 @@ async function loadKqm() {
 }
 const teamKey = st => st.members.map(m => m.gc).slice().sort().join(',');
 /* KQM DB 후보: 파티마다 최근 설정(최대 10개)을 사이트 기본 장비로 돌려 DPS 상위 3개까지 저장해 둔다 (맨 앞 + alts).
-   kqmList: 그 목록(idx = 순위), kqmFor: 사용자가 KQM DB에서 고른 것 (기본 1번) */
+   kqmList: 그 목록(idx = 순위), kqmFor: kqmSel로 정한 후보 (계산할 때 후보를 지정하는 내부용, 없으면 1번).
+   실제로 쓰는 후보는 runPick이 지금 설정으로 모두 계산해 가장 높은 것 (2026-12-04 사용자 지정: 고르기 버튼 없이 높은 것) */
 const kqmList = st => { const b = KQM && KQM[teamKey(st)]; if (!b) return [];
   return [b, ...(b.alts || [])].map((c, i) => Object.assign({}, c, { n: b.n, idx: i, of: 1 + (b.alts || []).length })); };
 const kqmFor = st => { const l = kqmList(st); if (!l.length) return null; const i = (st.kqmSel || {})[teamKey(st)] || 0; return l[i] || l[0]; };
@@ -1972,13 +1974,13 @@ const pickKey = st => JSON.stringify([teamKey(st), st.members.map(m => [m.gc, m.
 const BWPICK = new Map(), BWTEAM = new Map();
 const bwKey = (st, kq) => teamKey(st) + '|' + st.members.map(m => m.gc + m.cons).sort().join(',') + '|' + st.driver + '|' + (kq ? kq.id : '');
 const burstModeOf = (st, kq) => st.burstMode || (BWPICK.get(bwKey(st, kq)) || BWTEAM.get(teamKey(st) + '|' + st.driver) || {}).mode || 'skip';
-// 자동 선택 비교 결과의 키: 자동이면 '|a', KQM DB 모드면 고른 후보까지
-const pickKeyFor = (st, cmp) => pickKey(st) + (cmp ? '|a' : '|k' + ((kqmFor(st) || {}).id || ''));
+// 비교 결과의 키: 자동이면 '|a'(KQM 후보·자동 조립·직접 편집), KQM DB 모드면 '|k'(KQM 후보끼리)
+const pickKeyFor = (st, cmp) => pickKey(st) + (cmp ? '|a' : '|k');
 function runPick(key, cmp) {
   if (PICKING.has(key) || AUTOPICK.has(key)) return;
   PICKING.add(key);
-  const list = kqmList(state), sel = kqmFor(state), cu = customOf(state);
-  const kcs = cmp ? list : (sel ? [sel] : []);   // 자동이면 KQM 후보 모두, KQM DB 모드면 고른 것만
+  const list = kqmList(state), cu = customOf(state);
+  const kcs = list;   // 자동이든 KQM DB 모드든 KQM 후보는 모두 재서 가장 높은 것
   const mk = (mode, bm, kc) => { const t = clone(state); t.rotMode = mode; if (bm) t.burstMode = bm; if (mode === 'custom') t.rotCustom = cu;
     if (kc) t.kqmSel = Object.assign({}, t.kqmSel, { [teamKey(t)]: kc.idx });
     t.members.forEach(m => { m.subs = subsOf(m); }); return t; };
@@ -2012,9 +2014,11 @@ function rotationOf(st) {
   if (mode === 'custom' && st.rotCustom.trim()) return { text: st.rotCustom, kind: 'custom' };
   const cu = customOf(st);
   let kq = kqmFor(st);
-  const ap = (kq || cu) && mode === 'auto' ? AUTOPICK.get(pickKeyFor(st, true)) : null;
-  // 자동 선택이 KQM 후보 중 하나를 골랐으면 그 후보
-  if (ap && ap.kqIdx != null && mode === 'auto') kq = kqmList(st)[ap.kqIdx] || kq;
+  const forced = !!(st.kqmSel && st.kqmSel[teamKey(st)] != null);   // 후보를 지정해 계산하는 복제본
+  const ap = (kq || cu) && mode === 'auto' ? AUTOPICK.get(pickKeyFor(st, true))
+    : kq && mode === 'kqm' && !forced ? AUTOPICK.get(pickKeyFor(st, false)) : null;
+  // 비교에서 가장 높았던 KQM 후보
+  if (ap && ap.kqIdx != null && !forced) kq = kqmList(st)[ap.kqIdx] || kq;
   if (ap && ap.pick === 'custom' && cu) return { text: cu, kind: 'custom', autoPicked: ap };
   if (ap && ap.pick === 'assemble') {
     const team = st.members.map(m => ({ gc: m.gc, ko: CH[m.gc].ko }));
@@ -2322,7 +2326,7 @@ const navBar = v => `<nav class="nav">${VIEWS.map(([k, label]) =>
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 /* 자동 선택 결과: 고른 로테이션이 나머지보다 얼마나 높았는지 */
 function pickNote(rot) {
-  const ap = rot.autoPicked, NM = { kqm: rot.kq && rot.kq.of > 1 ? `KQM DB ${rot.kq.idx + 1}번 로테이션` : 'KQM DB 로테이션', assemble: '자동 조립', custom: '직접 편집한 로테이션' };
+  const ap = rot.autoPicked, NM = { kqm: 'KQM DB 로테이션', assemble: '자동 조립', custom: '직접 편집한 로테이션' };
   const v = { kqm: ap.kq, assemble: ap.asm, custom: ap.cus }, me = v[rot.kind];
   const others = Object.keys(v).filter(k => k !== rot.kind && v[k] > 0);
   if (!me || !others.length) return '';
@@ -2332,14 +2336,13 @@ const ROTKO = { kqm: 'KQM DB 설정', assemble: '자동 조립', custom: '직접
 function kqmInfo(k) {
   const d = new Date(k.date * 1000), day = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
   const head = k.of > 1
-    ? `db.kqm.gg에 올라온 같은 파티 설정 <b>${k.n}개</b>${k.n > 10 ? ' 중 최근 10개' : ''}를 사이트 기본 장비로 계산해, 파티 DPS가 높은 ${k.of}개를 골라 두었습니다. 지금은 그중 <b>${k.idx + 1}번</b> 로테이션입니다(${day}에 올라옴).`
+    ? `db.kqm.gg에 올라온 같은 파티 설정 <b>${k.n}개</b>${k.n > 10 ? ' 중 최근 10개' : ''}를 사이트 기본 장비로 계산해, 파티 DPS가 높은 ${k.of}개를 골라 두었고, 그중 지금 설정에서 파티 DPS가 가장 높은 것을 씁니다(${day}에 올라옴).`
     : k.n > 1 ? `db.kqm.gg에 올라온 같은 파티 설정 <b>${k.n}개</b> 중 사이트 기본 장비로 계산해 가장 높게 나온 로테이션입니다(${day}에 올라옴).`
     : `db.kqm.gg에 올라온 같은 파티 설정의 로테이션입니다(${day}에 올라옴).`;
-  const pick = k.of > 1 ? `<br>KQM DB 로테이션 고르기: ${kqmList(state).map(c => `<button class="mini-btn" style="${c.idx === k.idx ? 'border-color:var(--hydro);color:var(--hydro)' : ''}" onclick="selectKqm(${c.idx})">${c.idx + 1}번</button>`).join(' ')}` : '';
   return `<div class="note" style="border:0;margin-top:4px;padding-top:0">
     ${head}
     ${k.dps ? `올린 사람의 결과는 파티 DPS <b>${fmt(k.dps)}</b>${k.kdur ? `, 로테이션 ${k.kdur}초` : ''}입니다(그 사람의 장비 기준이라 지금과 다를 수 있습니다)` : ''}${k.share && !/^kqm-/.test(k.share) ? ` ·
-    <a href="https://gcsim.app/sh/${esc(k.share)}" target="_blank" rel="noopener">원본 보기</a>` : ''}${pick}
+    <a href="https://gcsim.app/sh/${esc(k.share)}" target="_blank" rel="noopener">원본 보기</a>` : ''}
     ${(() => { const diff = k.builds.map(b => { const m = state.members.find(x => x.gc === b.gc); if (!m || !CH[b.gc]) return null;
         const p = []; if (b.cons !== m.cons) p.push(b.cons + '단계');
         if (b.weapon && b.weapon !== m.weapon && WP[b.weapon]) p.push(WP[b.weapon].ko + ' ' + (b.refine || 1) + '재련');
@@ -2585,8 +2588,6 @@ window.setSet = (i, j, v) => { state.members[i].sets[j] = v; render(); };
 // 메인 딜러 필드 시간: 그 캐릭터 블록의 기본값 (예: 로엔 13초, 소 15초, 호두 9초). 직접 정하는 칸은 없앴다 (예전에 저장된 값도 쓰지 않음)
 const fieldOf = st => ROT.defaultField(st.members[st.driver] ? st.members[st.driver].gc : '');
 window.setCfg = (k, v) => { if (k === 'baseResPct') state.res = v / 100; else state[k] = v; render(); };
-// KQM DB 후보 고르기: 고르면 KQM DB 모드로 그 후보를 쓴다 (파티별로 기억)
-window.selectKqm = (i) => { state.kqmSel = Object.assign({}, state.kqmSel, { [teamKey(state)]: i }); state.rotMode = 'kqm'; state.adaptLow = false; render(); };
 window.setRotMode = (k) => { state.adaptLow = false;
   if (k === 'custom' && state.rotMode !== 'custom') state.rotCustom = customOf(state) || rotationOf(state).text;
   state.rotMode = k; render();
@@ -2959,7 +2960,7 @@ function footer() {
     · 카드의 <b>유효옵 N개</b>는 추가로 받은 옵션들의 개수(옵션마다 기본 2개 + 추가)를 더한 값입니다. 보통 28개 안팎(부위당 5~6개)입니다.<br>
     · <b>자동 최적화</b>는 먼저 원소폭발을 기다리지 않을 만큼만 원충을 넣습니다. 남은 옵션은 1개당 파티 DPS가 얼마나 오르는지 재서 더 많이 오르는 옵션으로 옮깁니다.
       주옵션도 다른 후보로 바꿔 계산해 보고, DPS가 오를 때만 바꿉니다.<br>
-    · KQM DB 로테이션은 <a href="https://db.kqm.gg" target="_blank" rel="noopener">db.kqm.gg</a>에 올라온 gcsim 설정 중 같은 4명 파티의 최근 것(최대 10개)을 사이트 기본 장비로 계산해, 파티 DPS가 높은 3개까지 로테이션만 가져온 것입니다${KQM ? `(${fmt(Object.keys(KQM).length)}개 파티)` : ''}.<br>
+    · KQM DB 로테이션은 <a href="https://db.kqm.gg" target="_blank" rel="noopener">db.kqm.gg</a>에 올라온 gcsim 설정 중 같은 4명 파티의 최근 것(최대 10개)을 사이트 기본 장비로 계산해, 파티 DPS가 높은 3개까지 로테이션만 가져온 것입니다${KQM ? `(${fmt(Object.keys(KQM).length)}개 파티)` : ''}. 그중 지금 설정에서 파티 DPS가 가장 높은 것을 씁니다.<br>
     · 끝이 있는 로테이션(대부분)은 끝까지 돌리고, 걸린 시간으로 나눠 DPS를 냅니다. KQM DB와 같은 방식입니다.<br>
     · 자동 조립 로테이션은 사람이 최적으로 짠 것보다 DPS가 낮을 수 있습니다. 필요하면 직접 편집하세요.<br>
     <b>지원 범위</b><br>
