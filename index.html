@@ -1267,41 +1267,7 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
   const defaultField = k => block(k).field || 12;
   const hasBlock = (k, role) => !!(role === 'driver' ? block(k).step : block(k).support);
 
-  /* 다듬은 프리셋: 정확히 이 4명일 때 손으로 다듬은 순서를 쓴다 */
-  const PRESETS = [
-    { id: 'neuv-furina-kazuha-zhongli', members: ['neuvillette', 'furina', 'kaedeharakazuha', 'zhongli'],
-      label: '느비예트·푸리나·카즈하·종려',
-      text: opt => `active neuvillette;
-neuvillette skill;
-while 1 {
-  let f0 = 0;
-  while .furina.burst.ready == 0 && .furina.energy >= 54 && f0 < 30 { wait(6); f0 = f0 + 1; }
-  if .furina.burst.ready { furina burst; }
-  furina skill;
-  kaedeharakazuha skill[hold=1], high_plunge;
-  let i = 0;
-  while .kaedeharakazuha.energy >= 40 && .kaedeharakazuha.burst.ready == 0 && i < 30 { wait(6); i = i + 1; }
-  if .kaedeharakazuha.burst.ready { kaedeharakazuha burst; }
-  zhongli skill[hold=1];
-  if .neuvillette.skill.ready { neuvillette skill; }
-  # 강공격 3회, 그 사이 원소폭발이 준비되는 대로 사용 (6단계도 같은 순서가 더 높게 나옴: 한 번 길게 쏘는 방식보다 약 +13%)
-  let j = 0;
-  while j < 3 {
-    if .neuvillette.burst.ready { neuvillette burst; }
-    neuvillette charge;
-    let k = 0;
-    while .neuvillette.burst.ready == 0 && k < 28 { wait(6); k = k + 1; }
-    j = j + 1;
-  }
-  if .neuvillette.burst.ready { neuvillette burst; }
-}` },
-  ];
-  function presetFor(gcs) {
-    const s = gcs.slice().sort().join(',');
-    return PRESETS.find(p => p.members.slice().sort().join(',') === s) || null;
-  }
-
-  const API = { assemble, suggestOrder, defaultField, hasBlock, presetFor, PRESETS, BLOCKS: B };
+  const API = { assemble, suggestOrder, defaultField, hasBlock, BLOCKS: B };
   if (typeof module !== 'undefined') module.exports = API;
   root.ROT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -1923,6 +1889,8 @@ try {
 } catch (e) {}
 // 자동 최적화는 항상 켠다 (계산 조건에서 끄는 칸을 없앴다, 2026-12-04). 예전에 꺼 두고 저장한 값도 다시 켠다
 state.autoER = true;
+// "다듬은 프리셋" 로테이션은 없앴다(2026-12-04). 그 방식을 골라 저장했으면 자동 선택으로
+if (state.rotMode === 'preset') state.rotMode = 'auto';
 /* 캐릭터별 장비 기억 (이 브라우저). 파티에서 빠졌다가 다시 들어와도 마지막 설정(무기·재련·성유물·주옵션·운명의 자리)으로 시작한다.
    자동으로 맞춘 부옵션은 파티마다 달라서 다시 맞춘다. 처음 고르는 캐릭터는 기본 장비. */
 let GEAR = {};
@@ -1961,7 +1929,7 @@ function withCirclet(m, to) {
 }
 const critCirc = m => false;
 const subsOf = m => m.subs || GC3.defaultSubs(m, CH[m.gc].scale, typeof DEFS !== 'undefined' && DEFS[m.gc] ? DEFS[m.gc].subw : null);
-/* ---- KQM DB 프리셋 (db.kqm.gg에 공유된 gcsim 설정의 로테이션, 파티별 최신 1개) ---- */
+/* ---- KQM DB 로테이션 (db.kqm.gg에 공유된 gcsim 설정의 로테이션, 파티별 최신 1개) ---- */
 let KQM = null, kqmState = 'idle';
 async function loadKqm() {
   if (kqmState !== 'idle') return;
@@ -1980,7 +1948,7 @@ const teamKey = st => st.members.map(m => m.gc).slice().sort().join(',');
 const kqmFor = st => KQM ? KQM[teamKey(st)] || null : null;
 const isFinite_ = t => !GC3.isLooping(t);
 
-/* 로테이션 고르기: 자동이면 다듬은 프리셋 > KQM DB > 자동 조립 */
+/* 로테이션 고르기: 자동이면 KQM DB > 자동 조립 */
 /* 자동 선택에서 KQM 설정 대신 자동 조립을 쓸지: KQM 설정은 제출자의 운명의 자리·무기에 맞춘 사이클이다.
    지금 설정이 제출자와 다르면 두 로테이션을 같은 장비로 짧게 돌려 보고, 자동 조립이 5% 넘게 높으면 자동 조립을 쓴다.
    (운명의 자리에 따라 바뀌는 사이클, 원소 부착 순서가 어긋나는 경우 등이 DPS 차이로 드러난다) */
@@ -2020,11 +1988,9 @@ function runPick(key, cmpAsm) {
   }, () => AUTOPICK.set(key, { pick: 'kqm' })).finally(() => { PICKING.delete(key); if (pickKey(state) + (cmpAsm ? '|a' : '') === key) render(); });
 }
 function rotationOf(st) {
-  const gcs = st.members.map(m => m.gc);
   const mode = st.rotMode || 'auto';
   if (mode === 'custom' && st.rotCustom.trim()) return { text: st.rotCustom, kind: 'custom' };
-  const pre = ROT.presetFor(gcs), kq = kqmFor(st);
-  if (pre && (mode === 'preset' || mode === 'auto')) return { text: pre.text({}), kind: 'preset', label: pre.label };
+  const kq = kqmFor(st);
   if (kq && mode === 'auto') {
     const ap = AUTOPICK.get(pickKey(st) + '|a');
     if (ap && ap.pick === 'assemble') {
@@ -2261,19 +2227,17 @@ function render() {
 
   // 로테이션
   const iRot = h.length;
-  const pre = ROT.presetFor(state.members.map(m => m.gc)), kq = kqmFor(state);
+  const kq = kqmFor(state);
   h += `<section><h2>로테이션</h2><div class="panel">
     <div class="row" style="flex-wrap:wrap;gap:6px">
       ${modeBtn('auto', '자동 선택')}
-      ${pre ? modeBtn('preset', '다듬은 프리셋') : ''}
       ${kq ? modeBtn('kqm', 'KQM DB') : ''}
       ${modeBtn('assemble', '자동 조립')}
       ${modeBtn('custom', '직접 편집')}
     </div>
     ${(state.rotMode || 'auto') === 'auto' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0"><b>자동 선택</b>은 아래 순서로 로테이션을 고릅니다.<br>
-      1. 이 4명에 맞춰 다듬은 프리셋이 있으면 그것을 씁니다.<br>
-      2. 프리셋이 없으면 KQM DB에 올라온 같은 파티의 로테이션을 씁니다. 단, 지금 운명의 자리나 무기가 그 로테이션을 올린 사람과 다르면 자동 조립과 짧게 비교해서, 자동 조립이 5% 넘게 높을 때는 자동 조립을 씁니다.<br>
-      3. 둘 다 없으면 자동 조립을 씁니다.</div>` : ''}
+      1. KQM DB에 올라온 같은 파티의 로테이션이 있으면 그것을 씁니다. 단, 지금 운명의 자리나 무기가 그 로테이션을 올린 사람과 다르면 자동 조립과 짧게 비교해서, 자동 조립이 5% 넘게 높을 때는 자동 조립을 씁니다.<br>
+      2. 없으면 자동 조립을 씁니다.</div>` : ''}
     ${rot.kind === 'kqm' ? kqmInfo(rot.kq) : ''}
     ${(() => { const pk = rot.kind === 'kqm' && !state.burstMode ? BWPICK.get(bwKey(state)) : null;
       if (!pk || pk.mode === 'skip') return '';
@@ -2332,7 +2296,7 @@ const curView = () => { const v = location.hash.slice(1); return VIEWS.some(([k]
 const navBar = v => `<nav class="nav">${VIEWS.map(([k, label]) =>
   `<a href="#${k === 'party' ? '' : k}" class="${k === v ? 'on' : ''}">${label}</a>`).join('')}</nav>`;
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-const ROTKO = { preset: '다듬은 프리셋', kqm: 'KQM DB 설정', assemble: '자동 조립', custom: '직접 편집' };
+const ROTKO = { kqm: 'KQM DB 설정', assemble: '자동 조립', custom: '직접 편집' };
 function kqmInfo(k) {
   const d = new Date(k.date * 1000);
   return `<div class="note" style="border:0;margin-top:4px;padding-top:0">
