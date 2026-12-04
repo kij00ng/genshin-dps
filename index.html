@@ -1850,7 +1850,7 @@ function defaultState() {
   const s = {
     // 처음 들어왔을 때(저장된 설정 없음)의 파티: 가장 최신 파티
     members: [newMember('sandrone'), newMember('yaemiko'), newMember('odette'), newMember('mitya')],
-    driver: 0, field: null, rotMode: 'auto', rotCustom: '', customs: {}, kqmSel: {}, simples: {}, simpleSafe: true,  // field: null = 메인 딜러 블록의 기본 필드 시간
+    driver: 0, field: null, rotMode: 'auto', rotCustom: '', customs: {}, kqmSel: {},  // field: null = 메인 딜러 블록의 기본 필드 시간
     duration: 90, iters: 100, enemyLv: 100, res: 0.1, particles: true, autoER: true,
   };
   return s;
@@ -1894,7 +1894,6 @@ if (state.rotMode === 'preset') state.rotMode = 'auto';
 state.kqmSel = {};   // KQM 후보 고르기 버튼을 없앴으므로 예전에 고른 것은 지운다
 /* 직접 편집한 로테이션은 파티(4명 조합)별로 기억한다 (state.customs, 2026-12-04). 예전처럼 한 칸에만 저장돼 있던 편집 내용은 지금 파티의 것으로 옮긴다 */
 if (!state.customs || typeof state.customs !== 'object') state.customs = {};
-if (!state.simples || typeof state.simples !== 'object') state.simples = {};   // 간단 표기 원문 (파티별)
 if (state.rotMode === 'custom' && (state.rotCustom || '').trim()) {
   const tk0 = state.members.map(m => m.gc).slice().sort().join(',');
   if (!state.customs[tk0]) state.customs[tk0] = state.rotCustom;
@@ -2276,14 +2275,14 @@ function render() {
       · 원소폭발이 필요한 캐릭터는 에너지가 차 있으면 바로 쓰고, 6 이하로 모자라면 최대 2초까지 기다렸다가 씁니다.<br>
       · 칸 순서는 캐릭터 카드에서 바꿀 수 있습니다. ${autoNotes()}</div>${similarTeams()}` : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
-    ${rot.kind === 'custom' ? simpleBox() : ''}
     <textarea id="rotText" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
     ${rot.kind !== 'custom' ? `<div class="note" style="border:0">gcsim 로테이션 문법(gcsl)으로 적혀 있습니다. ${customOf(state)
         ? '이 파티에서 직접 편집해 둔 로테이션이 있습니다. <b>직접 편집</b>을 누르면 그 내용을 불러옵니다.'
-        : '고치려면 <b>직접 편집</b>을 누르세요. gcsim 문법을 몰라도 쓸 수 있는 간단 표기 칸이 함께 나옵니다.'}</div>`
+        : '고치려면 <b>직접 편집</b>을 누르세요.'}</div>`
       : `<div class="note" style="border:0">편집한 뒤 입력 칸 바깥을 누르면 적용됩니다. 문법 오류가 있으면 맨 위 파티 DPS 옆에 표시됩니다.
         편집한 내용은 이 브라우저에 파티별로 저장되고, 자동 선택에서도 비교 대상에 들어갑니다.${customOf(state) ? ' <button class="mini-btn" onclick="clearCustom()">편집 내용 지우기</button>' : ''}</div>`}
+    ${llmBox()}
   </div></section>`;
 
   // 계산 조건
@@ -2590,224 +2589,72 @@ window.setSet = (i, j, v) => { state.members[i].sets[j] = v; render(); };
 // 메인 딜러 필드 시간: 그 캐릭터 블록의 기본값 (예: 로엔 13초, 소 15초, 호두 9초). 직접 정하는 칸은 없앴다 (예전에 저장된 값도 쓰지 않음)
 const fieldOf = st => ROT.defaultField(st.members[st.driver] ? st.members[st.driver].gc : '');
 window.setCfg = (k, v) => { if (k === 'baseResPct') state.res = v / 100; else state[k] = v; render(); };
-/* ---- 간단 표기 → gcsim 로테이션 (2026-12-04, 사용자 요청: 직접 편집을 문법 없이) ----
-   예) 미코 e, 오데트 ee, 미탸 e, 산드로네 e강공 e q 강공 e 강공
-   · 쉼표·줄바꿈으로 캐릭터 구간을 나누고, 구간마다 "이름 동작…"을 쓴다.
-   · 이름: 파티 4명 중에서 찾는다 (전체 이름, 띄어 쓴 이름의 한 단어, 두 글자 이상 앞부분, gcsim 이름).
-   · "반복:" 앞은 처음 한 번, 뒤는 계속 반복. 맨 끝에 "(반복)"을 붙이거나 아예 없으면 전체를 반복.
-   · 동작: e 스킬, E·꾹e·길게e 스킬 길게, q 원소폭발, 평N 일반 공격 N타, 강공N 강공격 N번, 조준N 조준 사격 N번,
-     낙공(high_plunge), 대시, 점프, 걷기, 대기N(초), ( … )N 묶음 N번.
-   · 강공격·조준은 자동 조립 블록에 그 캐릭터 전용 형태(예: 산드로네 charge[frames=120])가 있으면 그것을 쓴다.
-   · 한손검·장병기는 평타 없이 강공격을 못 하므로(엔진 규칙) 바로 앞에 평타가 없으면 1타를 넣는다.
-   · safe: 스킬·원소폭발은 준비됐을 때만 쓴다(아니면 건너뜀). 끄면 쓸 수 있을 때까지 기다린다(gcsim 기본). */
-function simpleToGcsl(text, members, safe) {
-  const notes = new Set();
-  const fail = msg => { throw new Error(msg); };
-  const al = [];
-  members.forEach(m => {
-    const ko = CH[m.gc].ko;
-    new Set([ko, ko.replace(/\s+/g, ''), m.gc, ...ko.split(/\s+/)]).forEach(a => { if (a) al.push({ a: a.toLowerCase(), gc: m.gc }); });
-  });
-  const words = gc => CH[gc].ko.split(/\s+/).map(w => w.toLowerCase());
-  // 블록 형태로는 오류가 나는 강공격: 산드로네는 E 직후가 아니면 해독 값 때문에 기본 강공격(최대 빔 수)이 오류 → 누르는 시간으로 쏜다
-  const CA_FORM = { sandrone: 'charge[frames=120]' };
-  const formOf = (gc, act) => {
-    if (act === 'charge' && CA_FORM[gc]) return CA_FORM[gc];
-    const b = ROT.BLOCKS[gc] || {};
-    const m = [...(b.step || []), ...(b.support || [])].join('\n').match(new RegExp('\\$ ' + act + '(\\[[^\\]]*\\])'));
-    return act + (m ? m[1] : '');
-  };
-  const needsNA = gc => ['한손검', '장병기'].includes(CH[gc].weapon);
-  const nameOf = gc => CH[gc].ko;
+/* LLM에게 줄 gcsim 문법 설명 (2026-12-04 사용자 요청: 직접 편집 아래에 복사해 쓸 수 있게).
+   문법 요약 + 지금 파티의 gcsim 이름 + 캐릭터별 동작 예시를 한 덩어리 글로 만든다. 사이트에서 LLM을 부르지 않음 */
+function llmGuide() {
+  const ms = state.members, drv = ms[state.driver] || ms[0];
+  const party = ms.map((m, i) => { const c = CH[m.gc];
+    return `${i + 1}. ${c.ko} — gcsim 이름 \`${m.gc}\`, ${ELE[c.ele] ? ELE[c.ele][0] : '-'} 원소, ${c.weapon}, ${m.cons === 0 ? '명함' : m.cons + '돌'}, 무기 ${(WP[m.weapon] || {}).ko || m.weapon}${m === drv ? ' (메인 딜러)' : ''}`; }).join('\n');
+  const ex = ms.map(m => { const b = ROT.BLOCKS[m.gc]; if (!b) return null;
+    const lines = [...(b.support || []), ...(b.step || [])].filter(l => !String(l).startsWith('#Q#')).map(l => String(l).split('$').join(m.gc));
+    return lines.length ? `- ${CH[m.gc].ko}: ${[...new Set(lines)].join('  /  ')}` : null; }).filter(Boolean).join('\n');
+  const cur = rotationOf(state).text;
+  return `너는 원신 전투 시뮬레이터 gcsim의 로테이션 스크립트(gcsl)를 쓰는 도우미야.
+맨 아래 [원하는 사이클]을 [파티]에 맞는 gcsl 코드로 바꿔 줘. 설명 없이 \`\`\` 코드 블록 하나만 답해.
 
-  const ACT_WORD = /^(평|강|조준|낙하|낙공|대시|점프|걷기|이동|대기|기다리기|꾹|길게|홀드|일반)/;
-  // 낱말 w가 파티원 이름이면 그 gcsim 이름 (아니면 null, 둘 이상이면 오류)
-  function nameHit(w) {
-    if (!w || ACT_WORD.test(w)) return null;
-    let hit = al.filter(x => x.a === w);
-    if (!hit.length && w.length >= 2) hit = al.filter(x => x.a.startsWith(w));
-    const gcs = [...new Set(hit.map(x => x.gc))];
-    if (gcs.length > 1) fail(`"${w}"이(가) ${gcs.map(nameOf).join(', ')} 중 누구인지 모르겠어요. 이름을 더 길게 써 주세요.`);
-    return gcs[0] || null;
-  }
-  // 이름 찾기: 구간 맨 앞 낱말
-  function who(seg) {
-    const lw = seg.toLowerCase();
-    const w = (lw.match(/^[가-힣]+/) || lw.match(/^[a-z]+/) || [''])[0];
-    if (!w) fail(`"${seg}" 앞에 캐릭터 이름이 없어요.`);
-    let hit = al.filter(x => x.a === w);
-    if (!hit.length && w.length >= 2) hit = al.filter(x => x.a.startsWith(w));
-    let len = w.length;   // (구간 맨 앞은 동작처럼 보이는 이름도 이름으로 본다)
-    if (!hit.length) {   // 이름 뒤에 동작을 붙여 쓴 경우 (예: 산드로네강공)
-      const pre = al.filter(x => x.a.length >= 2 && w.startsWith(x.a)).sort((p, q) => q.a.length - p.a.length);
-      if (pre.length) { hit = pre.filter(x => x.a.length === pre[0].a.length); len = pre[0].a.length; }
-    }
-    const gcs = [...new Set(hit.map(x => x.gc))];
-    if (!gcs.length) fail(`"${w}"은(는) 지금 파티에 없는 캐릭터예요.`);
-    if (gcs.length > 1) fail(`"${w}"이(가) ${gcs.map(nameOf).join(', ')} 중 누구인지 모르겠어요. 이름을 더 길게 써 주세요.`);
-    let rest = seg.slice(len);
-    // 띄어 쓴 이름의 나머지 낱말 건너뛰기 (예: "야에 미코")
-    for (;;) { const m = rest.match(/^\s+([가-힣]+)/); if (m && words(gcs[0]).includes(m[1].toLowerCase()) && !ACT_WORD.test(m[1])) rest = rest.slice(m[0].length); else break; }
-    return { gc: gcs[0], rest };
-  }
+[gcsl 문법 요약]
+- 한 줄에 한 캐릭터: \`캐릭터 동작1, 동작2, ...;\` (끝에 세미콜론). 캐릭터 이름은 아래 [파티]의 gcsim 이름을 그대로 써.
+- 캐릭터가 바뀌면 자동으로 교체된다(따로 swap을 쓰지 않는다).
+- 동작: attack(일반 공격 1타), charge(강공격), aim(활 조준 사격), skill(원소전투 스킬), burst(원소폭발), dash, jump, walk, low_plunge, high_plunge(낙하 공격).
+- 같은 동작 반복: \`동작:횟수\` 예) \`skill:2\`, \`charge:3\`, 일반 공격 3타는 \`attack:3\`.
+- 매개변수는 대괄호: 스킬 길게 누르기 \`skill[hold=1]\`, 활 완충 \`aim[hold=2]\` 등. 캐릭터마다 다른 매개변수는 아래 [캐릭터별 동작 예시]를 따른다.
+- 한손검·장병기 캐릭터는 바로 앞에 일반 공격이 없으면 강공격을 못 한다. \`attack, charge\`처럼 써.
+- 맨 위 첫 줄에 첫 필드 캐릭터: \`active 캐릭터;\`
+- 끝없이 반복: \`while 1 { ... }\` (사이트가 정한 시간 동안 반복된다). 정해진 횟수: \`for let i = 0; i < 4; i = i + 1 { ... }\`
+- 조건: \`if .캐릭터.burst.ready { 캐릭터 burst; }\` / 쓸 수 있는 값: .캐릭터.skill.ready, .캐릭터.burst.ready, .캐릭터.energy, .캐릭터.energymax, f()(경과 프레임, 60프레임 = 1초)
+- 기다리기: \`wait(60);\` (프레임 단위). 주석은 \`#\`.
+- 원소폭발은 에너지가 모자라면 찰 때까지 멈추므로, 사이클마다 에너지가 확실하지 않으면 \`if .캐릭터.burst.ready { 캐릭터 burst; }\`로 감싸.
+- 스킬도 쿨타임 중이면 멈추므로, 쿨타임이 확실하지 않으면 \`if .캐릭터.skill.ready { ... }\`로 감싸.
+- while 안이 모두 if 문이면 아무것도 준비 안 됐을 때 시간이 흐르지 않아 멈춘다. 그럴 땐 끝에 \`wait(6);\`을 넣어.
+- 특성 레벨은 모두 10이다.
 
-  // 동작 읽기
-  const TOK = [
-    [/^\(/, () => ({ k: 'open' })],
-    [/^\)\s*(?:[x×*]\s*)?(\d+)?\s*(?:번|회)?/, m => ({ k: 'close', n: +(m[1] || 1) })],
-    [/^(?:꾹|길게|홀드)\s*e/i, () => ({ k: 'hold', n: 1 })],
-    [/^E(\d+)?/, m => ({ k: 'hold', n: +(m[1] || 1) })],
-    [/^e(\d+)?/, m => ({ k: 'skill', n: +(m[1] || 1) })],
-    [/^[qQ]/, () => ({ k: 'burst', n: 1 })],
-    [/^(?:평타|평|일반\s*공격|일반)\s*(\d+)?\s*타?/, m => ({ k: 'attack', n: +(m[1] || 1) })],
-    [/^(?:강공격|강공|강)\s*(\d+)?\s*(?:타|번|회)?/, m => ({ k: 'charge', n: +(m[1] || 1) })],
-    [/^(?:조준\s*사격|조준)\s*(\d+)?\s*(?:번|회)?/, m => ({ k: 'aim', n: +(m[1] || 1) })],
-    [/^(?:낙하\s*공격|낙공|낙하)/, () => ({ k: 'plunge', n: 1 })],
-    [/^대시/, () => ({ k: 'dash', n: 1 })],
-    [/^점프/, () => ({ k: 'jump', n: 1 })],
-    [/^(?:걷기|이동)/, () => ({ k: 'walk', n: 1 })],
-    [/^(?:대기|기다리기)\s*(\d+(?:\.\d+)?)\s*초?/, m => ({ k: 'wait', sec: +m[1] })],
-  ];
-  function actions(rest, seg) {
-    const root = [], stack = [root];
-    let s = rest;
-    let next = '';
-    while (s.length) {
-      const sp = s.match(/^[\s+>·~\-→]+/); if (sp) { s = s.slice(sp[0].length); continue; }
-      // 쉼표 없이 다음 캐릭터가 온 경우 (예: "야에 미코 eee 니콜 q")
-      const hw = s.match(/^[가-힣]+/);
-      if (hw && stack.length === 1 && root.length && nameHit(hw[0].toLowerCase())) { next = s; break; }
-      let t = null;
-      for (const [re, f] of TOK) { const m = s.match(re); if (m) { t = f(m); s = s.slice(m[0].length); break; } }
-      if (!t) {
-        const pos = rest.length - s.length, st = Math.max(rest.lastIndexOf(' ', pos - 1), -1) + 1;
-        fail(`"${seg}"에서 "${(rest.slice(st).match(/^\S+/) || [s])[0]}"을(를) 모르겠어요.`);
-      }
-      if (t.k === 'open') { const g = { k: 'group', items: [], n: 1 }; stack[stack.length - 1].push(g); stack.push(g.items); }
-      else if (t.k === 'close') { if (stack.length < 2) fail(`"${seg}"에 여는 괄호 없이 ")"가 있어요.`); stack.pop(); stack[stack.length - 1].slice(-1)[0].n = t.n; }
-      else stack[stack.length - 1].push(t);
-    }
-    if (stack.length > 1) fail(`"${seg}"에 닫는 괄호 ")"가 없어요.`);
-    if (!root.length) fail(`"${seg}"에 동작이 없어요.`);
-    return { items: root, next };
-  }
+[사이클 작성 요령] (이걸 어기면 DPS가 크게 떨어진다)
+- 사이클에 원소폭발이 적혀 있지 않은 캐릭터도, "원소폭발 없이"라는 말이 없으면 그 캐릭터 차례에 \`if .캐릭터.burst.ready { 캐릭터 burst; }\`를 넣어 준비되면 쓰게 해.
+- 메인 딜러가 한 번 필드에 머무는 시간은 ${ROT.defaultField(drv ? drv.gc : '')}초 안팎으로 맞춰. 너무 길면 서포터의 설치물·버프가 끝난 채로 공격하게 된다.
+  시간으로 정하려면 \`let t = f(); while f() - t < 600 { ... }\` (600프레임 = 10초) 모양을 써.
+- 강공격·스킬 등에 대괄호 매개변수가 붙은 캐릭터는 [캐릭터별 동작 예시]의 매개변수를 그대로 써 (예: 길게 누르는 강공격). 매개변수를 지어내지 마.
 
-  // gcsim 줄 만들기
-  let loopVar = 0;
-  function emit(gc, items, out, ctx) {
-    let chain = [];
-    const flush = () => { if (chain.length) { out.push(`${gc} ${chain.join(', ')};`); ctx.plain = true; chain = []; } };
-    const ready = (what, act) => { flush(); out.push(`if .${gc}.${what}.ready { ${gc} ${act}; }`); ctx.lastNA = false; };
-    for (let ii = 0; ii < items.length; ii++) {
-      const it = items[ii];
-      switch (it.k) {
-        case 'skill': case 'hold': {
-          let act = it.k === 'hold' ? 'skill[hold=1]' : 'skill';
-          // 스킬 바로 뒤 낙하 공격(카즈하 꾹E → 낙공 등)은 스킬을 못 쓰면 같이 건너뛰어야 해서 한 묶음으로
-          if (safe && items[ii + 1] && items[ii + 1].k === 'plunge') { ii++; for (let i = 0; i < it.n - 1; i++) ready('skill', act); ready('skill', act + ', high_plunge'); break; }
-          if (safe) for (let i = 0; i < it.n; i++) ready('skill', act);
-          else { chain.push(it.n > 1 ? `${act}:${it.n}` : act); ctx.lastNA = false; }
-          break;
-        }
-        case 'burst':
-          if (safe) ready('burst', 'burst'); else { chain.push('burst'); ctx.lastNA = false; }
-          break;
-        case 'attack': chain.push(it.n > 1 ? `attack:${it.n}` : 'attack'); ctx.lastNA = true; break;
-        case 'charge': {
-          const f = formOf(gc, 'charge');
-          for (let i = 0; i < it.n; i++) {
-            if (needsNA(gc) && !ctx.lastNA) { chain.push('attack'); notes.add(`${nameOf(gc)}: 한손검·장병기는 평타 없이 강공격을 못 해서 강공격 앞에 평타 1타를 넣었어요.`); }
-            chain.push(f); ctx.lastNA = false;
-          }
-          if (f !== 'charge') notes.add(`${nameOf(gc)}: 강공격은 이 캐릭터에 맞는 형태인 ${f}로 썼어요.`);
-          break;
-        }
-        case 'aim': { const f = formOf(gc, 'aim'); chain.push(it.n > 1 ? `${f}:${it.n}` : f); ctx.lastNA = false; break; }
-        case 'dash': case 'jump': case 'walk': chain.push(it.k); ctx.lastNA = false; break;
-        case 'plunge': chain.push('high_plunge'); ctx.lastNA = false; break;
-        case 'wait': flush(); out.push(`wait(${Math.max(1, Math.round(it.sec * 60))});`); ctx.plain = true; ctx.lastNA = false; break;
-        case 'group': {
-          flush();
-          const v = `r${++loopVar}`, inner = [];
-          emit(gc, it.items, inner, ctx);
-          if (it.n === 1) out.push(...inner);
-          else { out.push(`for let ${v} = 0; ${v} < ${it.n}; ${v} = ${v} + 1 {`, ...inner.map(l => '  ' + l), '}'); }
-          break;
-        }
-      }
-    }
-    flush();
-  }
-  function part(src) {
-    const segs = src.split(/[,，;\n]|->|→/).map(x => x.trim()).filter(Boolean);
-    const out = [], ctx = { plain: false, lastNA: false };
-    let first = null;
-    for (let seg of segs) {
-      while (seg) {
-        const { gc, rest } = who(seg);
-        if (!first) first = gc;
-        const { items, next } = actions(rest, seg);
-        out.push(`# ${next ? seg.slice(0, seg.length - next.length).trim() : seg}`);
-        ctx.lastNA = false;
-        emit(gc, items, out, ctx);
-        seg = next.trim();
-      }
-    }
-    return { out, first, plain: ctx.plain };
-  }
+[파티]
+${party}
 
-  const src = String(text || '').trim();
-  if (!src) fail('간단 표기를 적어 주세요.');
-  const mk = src.match(/\(?\s*반복\s*\)?\s*[:：]?/);
-  let openSrc = '', loopSrc = src;
-  if (mk) {
-    const before = src.slice(0, mk.index), after = src.slice(mk.index + mk[0].length);
-    if (after.trim()) { openSrc = before; loopSrc = after; } else loopSrc = before;
-  }
-  const op = openSrc.trim() ? part(openSrc) : { out: [], first: null };
-  const lp = part(loopSrc);
-  if (!lp.out.length) fail('반복할 동작이 없어요.');
-  const L = ['# 간단 표기에서 바꾼 로테이션', `active ${op.first || lp.first};`, ...op.out, 'while 1 {', ...lp.out.map(l => '  ' + l)];
-  // 반복 구간이 모두 "준비됐을 때만"이면 아무것도 준비 안 됐을 때 시간이 안 흘러 멈춘다 → 0.1초 기다림
-  if (!lp.plain) L.push('  wait(6);');
-  L.push('}');
-  return { gcsl: L.join('\n'), notes: [...notes] };
+[캐릭터별 동작 예시] (이 사이트의 자동 조립에서 쓰는 줄. 매개변수·조건 이름을 참고해)
+${ex || '- (없음)'}
+
+[참고: 지금 이 파티에 쓰는 로테이션] (문법·매개변수 참고용)
+\`\`\`
+${cur.length > 3000 ? cur.slice(0, 3000) + '\n# …(생략)' : cur}
+\`\`\`
+
+[원하는 사이클]
+(여기에 원하는 사이클을 적기. 예: 서포터들 스킬 쓰고 메인 딜러가 스킬, 강공격 3번, 원소폭발)`;
 }
-
-let SIMPLE_MSG = null;   // 마지막 변환 결과 { team, err } 또는 { team, notes }
-window.saveSimple = t => { if (!state.simples) state.simples = {}; state.simples[teamKey(state)] = t; };
-window.applySimple = () => {
-  const el = document.getElementById('simpleText'), t = el ? el.value : ((state.simples || {})[teamKey(state)] || '');
-  saveSimple(t);
-  try {
-    const r = simpleToGcsl(t, state.members, state.simpleSafe !== false);
-    SIMPLE_MSG = { team: teamKey(state), notes: r.notes };
-    state.rotMode = 'custom'; state.adaptLow = false; setRotCustom(r.gcsl);
-  } catch (e) { SIMPLE_MSG = { team: teamKey(state), err: e.message }; render(); }
+function llmBox() {
+  return `<details style="margin-top:10px" ${state.llmOpen ? 'open' : ''} ontoggle="state.llmOpen = this.open">
+    <summary style="cursor:pointer"><b>LLM에게 줄 gcsim 문법 설명</b></summary>
+    <div class="note" style="border:0">아래 글을 복사해 ChatGPT·Gemini·Claude 같은 LLM에 붙여 넣고, 맨 아래 [원하는 사이클]을 고쳐 보내세요. 받은 코드를 <b>직접 편집</b> 칸에 붙여 넣으면 됩니다. 지금 파티의 gcsim 이름과 캐릭터별 동작 예시가 함께 들어 있습니다.
+      <button class="mini-btn" onclick="copyLlmGuide()">복사</button> <span id="llmMsg"></span></div>
+    <textarea readonly spellcheck="false" style="width:100%;min-height:260px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(llmGuide())}</textarea>
+  </details>`;
+}
+window.copyLlmGuide = async () => {
+  const text = llmGuide(), msg = document.getElementById('llmMsg');
+  try { await navigator.clipboard.writeText(text); if (msg) msg.textContent = '복사했습니다.'; }
+  catch (e) {
+    // 클립보드가 막힌 환경: 글을 창에 띄워 직접 복사하게 한다
+    modal('LLM에게 줄 글', '아래 글을 모두 선택해 복사하세요 (Ctrl+A, Ctrl+C).', `<textarea readonly style="width:100%;min-height:50vh;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(text)}</textarea>`);
+    const ta = document.querySelector('#modal textarea'); if (ta) { ta.focus(); ta.select(); }
+  }
 };
-window.setSimpleSafe = on => { state.simpleSafe = on; if (((state.simples || {})[teamKey(state)] || '').trim()) applySimple(); else render(); };
-function simpleBox() {
-  const t = (state.simples || {})[teamKey(state)] || '';
-  // 예시: 산드로네 파티의 실제 사이클 (사용자 지정)
-  const ex = '예) 미코 e, 오데트 ee, 미탸 e, 산드로네 e강공 e q 강공 e 강공';
-  const msg = SIMPLE_MSG && SIMPLE_MSG.team === teamKey(state) ? SIMPLE_MSG : null;
-  return `<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">
-    <b>간단 표기로 쓰기</b>
-    <textarea id="simpleText" spellcheck="false" oninput="saveSimple(this.value)" placeholder="${esc(ex)}"
-      style="width:100%;min-height:60px;margin-top:6px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:13px/1.5 inherit">${esc(t)}</textarea>
-    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:4px">
-      <button class="mini-btn" onclick="applySimple()">로테이션으로 바꾸기</button>
-      <label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" ${state.simpleSafe !== false ? 'checked' : ''} onchange="setSimpleSafe(this.checked)"> 스킬·원소폭발은 준비됐을 때만 쓰기</label>
-    </div>
-    ${msg && msg.err ? `<div class="note" style="border:0;color:var(--warn)">${esc(msg.err)}</div>` : ''}
-    ${msg && msg.notes && msg.notes.length ? `<div class="note" style="border:0">${msg.notes.map(esc).join('<br>')}</div>` : ''}
-    <div class="note" style="border:0">· 쉼표나 줄바꿈으로 캐릭터를 나누고, 이름 뒤에 동작을 씁니다. 이름은 "미코"처럼 한 낱말이나 앞 두 글자 이상만 써도 됩니다.<br>
-      · <b>e</b> 원소전투 스킬 · <b>E</b>(또는 꾹e) 길게 누르기 · <b>q</b> 원소폭발 · <b>평3</b> 일반 공격 3타 · <b>강공2</b> 강공격 2번 · <b>조준</b> 조준 사격 · <b>낙공</b> 낙하 공격 · <b>대시</b> · <b>점프</b> · <b>대기1.5</b> 1.5초 기다리기 · <b>(e 강공)3</b> 괄호 안을 3번<br>
-      · "반복:" 앞은 처음 한 번만 하고, 뒤는 계속 반복합니다. 없으면 전체를 반복합니다.<br>
-      · 준비됐을 때만 쓰기를 켜면 쿨타임이나 에너지 때문에 못 쓰는 스킬·원소폭발은 건너뜁니다. 끄면 쓸 수 있을 때까지 기다립니다.<br>
-      · 바꾼 결과는 아래 칸에 gcsim 로테이션으로 들어가고, 이 파티의 직접 편집 로테이션으로 저장됩니다.</div>
-  </div>`;
-}
 window.setRotMode = (k) => { state.adaptLow = false;
   if (k === 'custom' && state.rotMode !== 'custom') state.rotCustom = customOf(state) || rotationOf(state).text;
   state.rotMode = k; render();
