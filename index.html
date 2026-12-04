@@ -2591,8 +2591,7 @@ window.setSet = (i, j, v) => { state.members[i].sets[j] = v; render(); };
 const fieldOf = st => ROT.defaultField(st.members[st.driver] ? st.members[st.driver].gc : '');
 window.setCfg = (k, v) => { if (k === 'baseResPct') state.res = v / 100; else state[k] = v; render(); };
 /* ---- 간단 표기 → gcsim 로테이션 (2026-12-04, 사용자 요청: 직접 편집을 문법 없이) ----
-   예) 미코 eee, 오데트 ee, 니콜 e
-       반복: 산드로네 e 강공3 q 강공3 e 강공3
+   예) 미코 e, 오데트 ee, 미탸 e, 산드로네 e강공 e q 강공 e 강공
    · 쉼표·줄바꿈으로 캐릭터 구간을 나누고, 구간마다 "이름 동작…"을 쓴다.
    · 이름: 파티 4명 중에서 찾는다 (전체 이름, 띄어 쓴 이름의 한 단어, 두 글자 이상 앞부분, gcsim 이름).
    · "반복:" 앞은 처음 한 번, 뒤는 계속 반복. 맨 끝에 "(반복)"을 붙이거나 아예 없으면 전체를 반복.
@@ -2789,9 +2788,8 @@ window.applySimple = () => {
 window.setSimpleSafe = on => { state.simpleSafe = on; if (((state.simples || {})[teamKey(state)] || '').trim()) applySimple(); else render(); };
 function simpleBox() {
   const t = (state.simples || {})[teamKey(state)] || '';
-  const short = gc => CH[gc].ko.split(/\s+/).slice(-1)[0];
-  const sup = state.members.filter((m, i) => i !== state.driver), drv = state.members[state.driver];
-  const ex = `예) ${sup.map(m => short(m.gc) + ' e q').join(', ')}, ${short(drv.gc)} e 평3 강공`;
+  // 예시: 산드로네 파티의 실제 사이클 (사용자 지정)
+  const ex = '예) 미코 e, 오데트 ee, 미탸 e, 산드로네 e강공 e q 강공 e 강공';
   const msg = SIMPLE_MSG && SIMPLE_MSG.team === teamKey(state) ? SIMPLE_MSG : null;
   return `<div style="margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">
     <b>간단 표기로 쓰기</b>
