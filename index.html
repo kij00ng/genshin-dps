@@ -2735,8 +2735,8 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     return Object.assign({}, x, { st, gcsl: g, cur, res: cur || !refit ? GCPOOL.cached(g) : null, pid: PATCH.push(x.patch) - 1 });
   });
   const twoPhase = !opts.monotone && rows.length > 10 && state.iters > QUICK;
-  // 표의 "주옵션도 바꿈" 표시: 모래·왕관은 표시하지 않는다(사용자 지정)
-  const SLOT = { goblet: '성배' };
+  // 표의 "주옵션도 바꿈" 표시: 모래·성배·왕관 모두 표시하지 않는다(사용자 지정)
+  const SLOT = {};
   const mainsDiff = r => r.cur ? '' : Object.keys(SLOT).filter(k => r.st.members[i].mains[k] !== state.members[i].mains[k])
     .map(k => `${SLOT[k]} ${STAT_KO[r.st.members[i].mains[k]] || r.st.members[i].mains[k]}`).join(' · ');
   let pending = 0, fromCache = 0;
