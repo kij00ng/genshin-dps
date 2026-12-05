@@ -240,6 +240,16 @@ tbody tr:hover{background:var(--hover)}
 @media(max-width:720px){.tlrow>label{width:110px;font-size:10px}}
 .mini-btn{font:inherit;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx);cursor:pointer;white-space:nowrap}
 .mini-btn:hover{background:var(--miniHover)}
+/* 계산 기록 한 줄의 "⋯" 메뉴 (불러오기 / 지우기) */
+.hmenu{position:relative}
+.hmenu summary{list-style:none;cursor:pointer;font-size:16px;line-height:1;padding:4px 9px 8px;border-radius:6px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx2);user-select:none}
+.hmenu summary::-webkit-details-marker{display:none}
+.hmenu summary:hover,.hmenu[open] summary{background:var(--miniHover);color:var(--tx)}
+.hmenu .hm{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:104px;display:flex;flex-direction:column;padding:4px;
+  border-radius:8px;border:1px solid var(--line);background:var(--panel);box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.hmenu .hm button{font:inherit;font-size:12.5px;text-align:left;padding:7px 10px;border:0;border-radius:5px;background:none;color:var(--tx);cursor:pointer;white-space:nowrap}
+.hmenu .hm button:hover{background:var(--hover)}
+.hmenu .hm button.del{color:var(--bad)}
 .cfg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
 .cfg .row{margin:0;gap:7px}
 .cfg .row > label{width:auto!important}
@@ -2235,7 +2245,7 @@ function render() {
       state.adaptLow = true; setTimeout(render, 0); } }
   const dur = res && res.duration && isFinite_(rotationOf(state).text) ? res.duration : state.duration;
   const rot = rotationOf(state);
-  if (res && !gated && !fitting) recordHist(res, rot);   // 끝난 계산은 기록에 남긴다
+  if (res && !gated && !fitting) recordHist(res, rot, gcsl);   // 끝난 계산은 기록에 남긴다
   { const mode = state.rotMode || 'auto';
     if (!gated && GCPOOL.state.status === 'ready' && ((mode === 'kqm' && kqmFor(state)) || (mode === 'auto' && (kqmFor(state) || customOf(state))))) {
       const cmp = mode === 'auto';
@@ -2693,20 +2703,33 @@ window.copyLlmGuide = async () => {
   }
 };
 /* ---- 계산 기록 (2026-12-04 사용자 요청): "계산하기"로 끝난 계산을 이 브라우저에 남겨 "기록" 화면에서 보고 불러온다.
-   같은 설정(inputSig)은 한 줄로 갱신하고, 최근 HIST_MAX개만 둔다. 자동 선택의 짧은 비교·순위 계산은 남기지 않는다 */
+   같은 설정은 한 줄로 갱신하고, 최근 HIST_MAX개만 둔다. 자동 선택의 짧은 비교·순위 계산은 남기지 않는다.
+   같은 설정 = 실제로 돌린 gcsim 설정(장비·로테이션·계산 조건)과 반복 횟수가 같음 (2026-12-05: 자동 선택으로 고른 로테이션과
+   그 로테이션을 직접 고른 경우가 두 줄로 남던 것을 한 줄로). isig = 화면 입력값 (지금 설정과 같으면 불러오기 버튼을 숨김) */
 const HIST_KEY = 'gdps-hist', HIST_MAX = 50;
 let HIST = [];
 try { HIST = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); if (!Array.isArray(HIST)) HIST = []; } catch (e) { HIST = []; }
+const histHash = str => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;   // cyrb53
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 'g' + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+// 예전 기록(화면 입력값으로만 묶던 것): 보이는 내용과 파티 DPS가 모두 같으면 같은 계산이므로 최근 것 하나만 남긴다
+{ const seen = new Set(), n0 = HIST.length;
+  HIST = HIST.filter(e => { if (e.sig && e.sig[0] === 'g') return true;
+    const s = e.snap || {}, k = JSON.stringify([e.dps, e.kind, (s.members || []).map(m => [m.gc, m.weapon, m.refine, m.cons]), s.enemyLv, s.duration, s.iters]);
+    if (seen.has(k)) return false; seen.add(k); return true; });
+  if (HIST.length !== n0) try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch (e) {} }
 const saveHist = () => { try { localStorage.setItem(HIST_KEY, JSON.stringify(HIST)); } catch (e) {} };
 const HIST_SKIP = ['customs', 'calcSig', 'kqmSel', 'simples', 'simpleSafe', 'llmOpen'];   // 다른 파티 것이거나 화면 상태라 저장하지 않음
-function recordHist(res, rot) {
-  const sig = inputSig(state), dps = Math.round(res.dps);
+function recordHist(res, rot, gcsl) {
+  const sig = histHash(gcsl + '|' + state.iters), isig = inputSig(state), dps = Math.round(res.dps);
   const old = HIST.find(h => h.sig === sig);
-  if (old && old.dps === dps && old.kind === rot.kind) return;   // 이미 남긴 결과 (다시 그리기만 한 경우)
+  if (old && old.dps === dps && old.isig === isig) return;   // 이미 남긴 결과 (다시 그리기만 한 경우)
   const snap = {}; Object.keys(state).forEach(k => { if (!HIST_SKIP.includes(k)) snap[k] = state[k]; });
-  const e = { sig, t: Date.now(), dps, kind: rot.kind, mode: state.rotMode || 'auto', snap: clone(snap) };
+  const e = { sig, isig, t: Date.now(), dps, kind: rot.kind, mode: state.rotMode || 'auto', snap: clone(snap) };
   if (rot.kind === 'custom') e.custom = rot.text;
-  HIST = [e, ...HIST.filter(h => h.sig !== sig)].slice(0, HIST_MAX);
+  HIST = [e, ...HIST.filter(h => h.sig !== sig && h.sig !== isig)].slice(0, HIST_MAX);
   saveHist();
 }
 window.loadHist = i => {
@@ -2718,6 +2741,9 @@ window.loadHist = i => {
   approveCalc();
   if (location.hash) location.hash = ''; else { render(); window.scrollTo(0, 0); }
 };
+let HOPEN = null;   // 열려 있는 메뉴 (계산 진행 중 다시 그려도 열린 채로)
+window.hOpen = d => { if (d.open) HOPEN = d.dataset.k; else if (HOPEN === d.dataset.k) HOPEN = null; };
+document.addEventListener('click', ev => document.querySelectorAll('details.hmenu[open]').forEach(d => { if (!d.contains(ev.target)) d.open = false; }));
 window.delHist = i => { HIST.splice(i, 1); saveHist(); render(); };
 window.clearHist = () => { if (!HIST.length || !confirm('계산 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return; HIST = []; saveHist(); render(); };
 function histSec() {
@@ -2725,7 +2751,7 @@ function histSec() {
   const img = (src, ph) => src ? `<img src="${src}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${ph}'}))">` : `<div class="ph">${ph}</div>`;
   const KIND = { kqm: 'KQM DB', assemble: '자동 조립', custom: '직접 편집' };
   const rows = HIST.map((e, i) => {
-    const s = e.snap || {}, ms = s.members || [], now = e.sig === cur;
+    const s = e.snap || {}, ms = s.members || [], now = (e.isig || e.sig) === cur;
     const gear = ms.map(m => {
       const c = CH[m.gc]; if (!c) return '';
       const w = WP[m.weapon], r = m.refine || 1, ch = esc(c.ko).slice(0, 1);
@@ -2741,9 +2767,9 @@ function histSec() {
         <div style="font-size:11.5px;color:var(--tx2);margin-top:7px">${esc(rot)} 로테이션 · 적 ${s.enemyLv || '-'}레벨 · ${s.duration || '-'}초 · ${s.iters || '-'}회</div>
       </div>
       <div style="font-size:18px;font-weight:650;white-space:nowrap">${fmt(e.dps)}<span style="font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px">파티 DPS</span></div>
-      <div style="white-space:nowrap">${now ? '' : `<button class="mini-btn" onclick="loadHist(${i})">불러오기</button> `}<button class="mini-btn" onclick="delHist(${i})">지우기</button></div>
+      <details class="hmenu" data-k="${esc(e.sig)}" ontoggle="hOpen(this)"${HOPEN === e.sig ? ' open' : ''}><summary title="메뉴" aria-label="메뉴">⋯</summary><div class="hm">${now ? '' : `<button onclick="loadHist(${i})">불러오기</button>`}<button class="del" onclick="delHist(${i})">지우기</button></div></details>
     </div>`; }).join('');
-  return `<section><h2>계산 기록 <span class="h2s">이 브라우저 · 최근 ${HIST_MAX}개</span></h2><div class="panel">
+  return `<section><h2>계산 기록 <span class="h2s">이 브라우저 · 최근 ${HIST_MAX}개</span></h2><div class="panel" style="overflow:visible">
     ${HIST.length ? rows : '<div class="note" style="border:0;margin-top:0;padding-top:0">아직 기록이 없습니다. 계산이 끝나면 여기에 남습니다.</div>'}
     <div class="note">· <b>계산하기</b>로 끝난 계산이 이 브라우저에 저장됩니다. 같은 설정을 다시 계산하면 새 줄을 만들지 않고 그 줄을 갱신합니다.<br>
       · <b>불러오기</b>를 누르면 그때의 파티, 장비, 로테이션, 계산 조건으로 되돌리고 다시 계산합니다. 그 사이 사이트가 바뀌었으면 숫자가 조금 다를 수 있습니다.<br>
