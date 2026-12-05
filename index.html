@@ -185,6 +185,15 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:hover{background:var(--hover)}
 .panel > table:last-child tbody tr:last-child td{border-bottom:0}
 .up{color:var(--good)}.down{color:var(--bad)}.zero{color:var(--tx3)}
+/* 계산 기록 한 줄: 사진 | 로테이션 | 계산 조건 | 파티 DPS | ⋯ (열 너비 고정이라 글 길이에 따라 위치가 바뀌지 않음) */
+.hrow{display:grid;grid-template-columns:404px 10em 13.5em 1fr 36px;grid-template-areas:"g rot cond dps menu";
+  gap:8px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.hrow .hg{grid-area:g}.hrow .hrot{grid-area:rot}.hrow .hcond{grid-area:cond}.hrow .hdps{grid-area:dps}.hrow .hmenu{grid-area:menu;justify-self:end}
+.hrow .hrot,.hrow .hcond{font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.hrow .hdps{font-size:18px;font-weight:650;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.hrow .hdps span{font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px}
+@media (max-width:900px){.hrow{grid-template-columns:10em 13.5em 1fr 36px;grid-template-areas:"g g g g" "rot cond dps menu";gap:6px 12px}}
+@media (max-width:600px){.hrow{grid-template-columns:1fr auto 36px;grid-template-areas:"g g g" "rot dps menu" "cond cond cond";gap:4px 10px}.hrow .hcond{overflow:visible}}
 /* 계산 기록의 캐릭터·무기 사진 (오른쪽 위 C0 / R1) */
 .hg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
 .hg .hp{display:flex;gap:4px;align-items:flex-end}
@@ -242,9 +251,10 @@ tbody tr:hover{background:var(--hover)}
 .mini-btn:hover{background:var(--miniHover)}
 /* 계산 기록 한 줄의 "⋯" 메뉴 (불러오기 / 지우기) */
 .hmenu{position:relative}
-.hmenu summary{list-style:none;cursor:pointer;font-size:16px;line-height:1;padding:4px 9px 8px;border-radius:6px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx2);user-select:none}
+.hmenu summary{list-style:none;cursor:pointer;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--tx3);user-select:none}
+.hmenu summary svg{display:block}
 .hmenu summary::-webkit-details-marker{display:none}
-.hmenu summary:hover,.hmenu[open] summary{background:var(--miniHover);color:var(--tx)}
+.hmenu summary:hover,.hmenu[open] summary{background:var(--hover);color:var(--tx)}
 .hmenu .hm{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:104px;display:flex;flex-direction:column;padding:4px;
   border-radius:8px;border:1px solid var(--line);background:var(--panel);box-shadow:0 6px 18px rgba(0,0,0,.28)}
 .hmenu .hm button{font:inherit;font-size:12.5px;text-align:left;padding:7px 10px;border:0;border-radius:5px;background:none;color:var(--tx);cursor:pointer;white-space:nowrap}
@@ -2761,13 +2771,12 @@ function histSec() {
         + '</span>';
     }).join('');
     const rot = KIND[e.kind] || e.kind;
-    return `<div style="display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)">
-      <div style="flex:1 1 280px;min-width:0">
-        <div class="hg">${gear}</div>
-        <div style="font-size:11.5px;color:var(--tx2);margin-top:7px">${esc(rot)} 로테이션 · 적 ${s.enemyLv || '-'}레벨 · ${s.duration || '-'}초 · ${s.iters || '-'}회</div>
-      </div>
-      <div style="font-size:18px;font-weight:650;white-space:nowrap">${fmt(e.dps)}<span style="font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px">파티 DPS</span></div>
-      <details class="hmenu" data-k="${esc(e.sig)}" ontoggle="hOpen(this)"${HOPEN === e.sig ? ' open' : ''}><summary title="메뉴" aria-label="메뉴">⋯</summary><div class="hm">${now ? '' : `<button onclick="loadHist(${i})">불러오기</button>`}<button class="del" onclick="delHist(${i})">지우기</button></div></details>
+    return `<div class="hrow">
+      <div class="hg">${gear}</div>
+      <div class="hrot">${esc(rot)} 로테이션</div>
+      <div class="hcond">적 ${s.enemyLv || '-'}레벨 · ${s.duration || '-'}초 · ${s.iters || '-'}회</div>
+      <div class="hdps">${fmt(e.dps)}<span>파티 DPS</span></div>
+      <details class="hmenu" data-k="${esc(e.sig)}" ontoggle="hOpen(this)"${HOPEN === e.sig ? ' open' : ''}><summary title="메뉴" aria-label="메뉴"><svg width="16" height="4" viewBox="0 0 16 4" fill="currentColor"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="14" cy="2" r="1.6"/></svg></summary><div class="hm">${now ? '' : `<button onclick="loadHist(${i})">불러오기</button>`}<button class="del" onclick="delHist(${i})">지우기</button></div></details>
     </div>`; }).join('');
   return `<section><h2>계산 기록 <span class="h2s">이 브라우저 · 최근 ${HIST_MAX}개</span></h2><div class="panel" style="overflow:visible">
     ${HIST.length ? rows : '<div class="note" style="border:0;margin-top:0;padding-top:0">아직 기록이 없습니다. 계산이 끝나면 여기에 남습니다.</div>'}
