@@ -186,27 +186,25 @@ tbody tr:hover{background:var(--hover)}
 .panel > table:last-child tbody tr:last-child td{border-bottom:0}
 .up{color:var(--good)}.down{color:var(--bad)}.zero{color:var(--tx3)}
 /* 계산 기록 한 줄: 사진 | 로테이션 | 파티 DPS | ⋯ (열 너비 고정이라 글 길이에 따라 위치가 바뀌지 않음) */
-.hrow{display:grid;grid-template-columns:706px 10em 1fr 24px;grid-template-areas:"g rot dps menu";
+.hrow{display:grid;grid-template-columns:754px 10em 1fr 24px;grid-template-areas:"g rot dps menu";
   gap:8px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .hrow .hg{grid-area:g}.hrow .hrot{grid-area:rot}.hrow .hdps{grid-area:dps}.hrow .hmenu{grid-area:menu;justify-self:end}
 .hrow .hrot{font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hrow .hdps{font-size:18px;font-weight:650;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
 .hrow .hdps span{font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px}
-@media (max-width:1180px){.hrow{grid-template-columns:10em 1fr 24px;grid-template-areas:"g g g" "rot dps menu";gap:6px 12px}}
+@media (max-width:1240px){.hrow{grid-template-columns:10em 1fr 24px;grid-template-areas:"g g g" "rot dps menu";gap:6px 12px}}
 /* 계산 기록의 캐릭터·무기·성유물 사진 (오른쪽 위 C0 / R1 / 4·2). 멤버 칸 폭이 같아서 줄마다 사진 위치가 같다 */
 .hg{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.hg .hp{display:flex;gap:4px;align-items:flex-end;width:166px}
+.hg .hp{display:flex;gap:4px;align-items:flex-end;width:178px}
 .hg .hi{position:relative;width:46px;height:46px;border-radius:10px;background:color-mix(in srgb,var(--el,#888) 30%,var(--panel2));flex:none}
 .hg .hi.w{width:40px;height:40px;background:var(--panel2);border:1px solid var(--line)}
 .hg .hi.w.r5{background:color-mix(in srgb,var(--r5) 16%,var(--panel2));border-color:var(--r5Line)}
 .hg .hi.w.r4{background:color-mix(in srgb,var(--r4) 14%,var(--panel2));border-color:var(--r4Line)}
-.hg .hi.a{width:33px;height:33px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}
 .hg .hi img,.hg .hi .ph{width:100%;height:100%;object-fit:contain;border-radius:inherit}
 .hg .hi .ph{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
-.hg .hi.a .ph{font-size:12px}
 .hg .hi b{position:absolute;top:-5px;right:-6px;font-size:10px;line-height:1;padding:2px 4px;border-radius:6px;background:var(--bg);color:var(--tx);border:1px solid var(--line);font-weight:650}
-@media (max-width:600px){.hg{display:grid;grid-template-columns:repeat(2,130px);gap:9px 14px}
-  .hg .hp{gap:3px;width:130px}.hg .hi{width:36px;height:36px}.hg .hi.w{width:30px;height:30px}.hg .hi.a{width:26px;height:26px}}
+@media (max-width:600px){.hg{display:grid;grid-template-columns:repeat(2,135px);gap:9px 12px}
+  .hg .hp{gap:3px;width:135px}.hg .hi{width:36px;height:36px}.hg .hi.w{width:30px;height:30px}}
 .tag{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:4px;
   background:var(--panel2);color:var(--tx3);border:1px solid var(--line);margin-left:5px}
 .tag:empty{display:none}
@@ -2776,7 +2774,7 @@ function histSec() {
       return `<span class="hp" title="${esc(c.ko)} ${m.cons}돌${w ? ' · ' + esc(w.ko) + ' ' + r + '재련' : ''}${setTx ? ' · ' + esc(setTx) : ''}">`
         + `<span class="hi" style="--el:${eleCol(m.gc)}">${img(ART(m.gc), ch)}<b>C${m.cons}</b></span>`
         + (w ? `<span class="hi w${w.rarity >= 5 ? ' r5' : w.rarity === 4 ? ' r4' : ''}">${img(WART(m.weapon), esc(w.ko).slice(0, 1))}<b>R${r}</b></span>` : '')
-        + sets.map(([g, n]) => `<span class="hi a">${img(SART(g), esc(ST[g].ko).slice(0, 1))}<b>${n}</b></span>`).join('')
+        + sets.map(([g, n]) => `<span class="hi w${ST[g].rarity >= 5 ? ' r5' : ST[g].rarity === 4 ? ' r4' : ''}">${img(SART(g), esc(ST[g].ko).slice(0, 1))}<b>${n}</b></span>`).join('')
         + '</span>';
     }).join('');
     const rot = KIND[e.kind] || e.kind;
