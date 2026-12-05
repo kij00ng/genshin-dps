@@ -2734,10 +2734,10 @@ function histSec() {
         + (w ? `<span class="hi w${w.rarity >= 5 ? ' r5' : w.rarity === 4 ? ' r4' : ''}">${img(WART(m.weapon), esc(w.ko).slice(0, 1))}<b>R${r}</b></span>` : '')
         + '</span>';
     }).join('');
-    const rot = (e.mode === 'auto' ? '자동 선택 → ' : '') + (KIND[e.kind] || e.kind);
+    const rot = KIND[e.kind] || e.kind;
     return `<div style="display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--line)">
       <div style="flex:1 1 280px;min-width:0">
-        <div class="hg">${gear}${now ? '<span class="tag" style="margin-left:0">지금 설정</span>' : ''}</div>
+        <div class="hg">${gear}</div>
         <div style="font-size:11.5px;color:var(--tx2);margin-top:7px">${esc(rot)} 로테이션 · 적 ${s.enemyLv || '-'}레벨 · ${s.duration || '-'}초 · ${s.iters || '-'}회</div>
       </div>
       <div style="font-size:18px;font-weight:650;white-space:nowrap">${fmt(e.dps)}<span style="font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px">파티 DPS</span></div>
