@@ -1621,14 +1621,14 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       // 한 명씩 바꿔서는 더 오르지 않는다. 원충이나 치명이 에너지를 바꾸는 캐릭터: 그 캐릭터의 원충(치확)을 4개 옮기고, 달라진 에너지만큼 파티원 원충도 함께 옮긴 것을 시험한다
       if (multiLeft-- <= 0) break;
       const multi = [];
-      await Promise.all(idxs.filter(i => full.has(i) && needs.some((n, j) => n && (j !== i || link[i].erGive))).map(async i => {
+      await Promise.all(idxs.filter(i => full.has(i) && (link[i].erGive || link[i].critE) && needs.some(Boolean)).map(async i => {
         const caps = env.caps(x[i]), s = x[i].subs, vars = [];
         const push = v => { if (JSON.stringify(tidy(v)) !== JSON.stringify(tidy(s))) vars.push(tidy(v)); };
         if (link[i].erGive) [4, -4].forEach(d => push(allocate(env, rec, critFn(rec, i), i, x[i], x[i].mains, Math.max(0, Math.min(caps.er, (s.er || 0) + d)), slopes[i]).subs));
         if (link[i].critE) {
-          const up = Math.min(4, caps.cr - (s.cr || 0), s.cd || 0), dn = Math.min(4, s.cr || 0, caps.cd - (s.cd || 0));
-          if (up > 0) push(Object.assign({}, s, { cr: (s.cr || 0) + up, cd: s.cd - up }));
-          if (dn > 0) push(Object.assign({}, s, { cr: s.cr - dn, cd: (s.cd || 0) + dn }));
+          // 치확을 4개까지 올려 본다 (치피에서, 또는 가장 값싼 다른 스탯에서). 재 보니 내려서 좋아지는 경우는 없었다
+          const val = k => ((slopes[i] || []).find(z => z.s === k) || { v: 0 }).v;
+          ['cd', OTHER.filter(k => s[k] > 0).sort((a, b) => val(a) - val(b))[0]].forEach(k => { const up = k ? Math.min(4, caps.cr - (s.cr || 0), s[k] || 0) : 0; if (up > 0) push(Object.assign({}, s, { cr: (s.cr || 0) + up, [k]: s[k] - up })); });
         }
         await Promise.all(vars.map(async v => {
           const y = withSub(i, v).map(copy), ig = await run(y, true);
@@ -2254,9 +2254,10 @@ const isAuto = m => m.subsSrc === 'default' || m.subsSrc === 'auto';
 const fit = { running: false, promise: null, msg: '', err: null };
 const needFit = st => st.autoER !== false && st.members.some(m => m.subsSrc === 'default' || (m.subsSrc === 'auto' && st.autoSig !== optSig(st)));
 const FIT_ITERS = 8;
-/* 시험할 주옵션 조합 (임시 목록: 내용은 나중에 정한다). 사이트 기본값 + KQM DB에서 10% 넘게 쓰인 조합(MAIN_ALT) + 기본값에서 모래만 원충.
+/* 시험할 주옵션 조합 (docs/site/main-lists.md). 사이트 기본값 + KQM DB에서 10% 넘게 쓰인 조합(MAIN_ALT) + 재 보니 1% 넘게 좋았던 조합(MAIN_ADD) + 기본값에서 모래만 원충.
    'crit'은 치명타 확률·치명타 피해 왕관 둘 다 */
 const MAIN_ALT = {"gaming":["em pyro% crit"],"keqing":["em electro% crit"],"ganyu":["em cryo% crit"],"gorou":["er geo% crit","def% geo% crit"],"navia":["atk% atk% crit"],"nahida":["em dendro% crit","em dendro% em"],"lanyan":["em em crit","atk% anemo% crit","atk% atk% crit","em anemo% crit"],"noelle":["def% def% crit"],"nilou":["hp% hydro% crit"],"diluc":["em pyro% crit"],"dahlia":["hp% hp% crit"],"dehya":["er pyro% crit","atk% pyro% crit","em em em"],"dori":["em em em","em electro% crit","atk% electro% crit"],"diona":["er cryo% crit","er hp% heal"],"lauma":["em dendro% crit"],"raidenshogun":["atk% electro% crit","er atk% crit"],"wriothesley":["atk% cryo% crit","em cryo% crit"],"razor":["atk% atk% crit","em em em","atk% phys% crit"],"layla":["hp% hp% crit","hp% cryo% crit"],"rosaria":["er cryo% crit"],"lynette":["atk% atk% crit","er anemo% crit"],"lyney":["em pyro% crit"],"lisa":["er electro% crit","er em em","em em em"],"mavuika":["em pyro% crit"],"mona":["er atk% crit","atk% hydro% crit"],"mika":["hp% hp% crit"],"varka":["atk% atk% crit"],"barbara":["em hydro% crit","em em em"],"baizhu":["er hp% hp%","hp% hp% hp%"],"bennett":["er pyro% crit"],"venti":["em em em"],"beidou":["atk% electro% crit"],"sayu":["em em em","em em crit","atk% anemo% crit","er em crit","em electro% crit"],"cyno":["em electro% crit","atk% electro% crit"],"sangonomiyakokomi":["hp% hydro% heal"],"charlotte":["er atk% atk%","er atk% crit","er cryo% atk%"],"sethos":["em em crit"],"chevreuse":["er pyro% crit","er hp% hp%","atk% pyro% crit"],"sigewinne":["hp% hp% crit"],"citlali":["em em em","er cryo% crit"],"xinyan":["atk% pyro% crit","def% def% def%"],"shenhe":["er atk% atk%","atk% atk% crit"],"xilonen":["def% def% crit","def% geo% crit"],"arlecchino":["em pyro% crit"],"aino":["er em em","em hydro% crit"],"yelan":["er hydro% crit"],"yaemiko":["atk% electro% crit"],"jahoda":["er atk% crit"],"escoffier":["er cryo% crit"],"aloy":["em cryo% crit"],"amber":["em pyro% crit","em em em"],"travelerhydro":["er hydro% crit","atk% atk% crit"],"traveleranemo":["er cryo% crit","atk% cryo% crit"],"travelerpyro":["er pyro% crit"],"travelerdendro":["er dendro% crit","em em em"],"yanfei":["em pyro% crit","em em em"],"ororon":["em em crit"],"yaoyao":["atk% dendro% crit","er dendro% crit","em em em"],"yoimiya":["em pyro% crit"],"yunjin":["def% def% def%"],"ineffa":["em em em"],"ifa":["atk% anemo% crit"],"zhongli":["atk% geo% crit","hp% geo% crit"],"chongyun":["em cryo% crit"],"jean":["atk% anemo% crit","em em em","er anemo% crit"],"chasca":["atk% pyro% crit"],"qiqi":["atk% phys% crit","atk% atk% heal","em em em"],"kamisatoayaka":["er cryo% crit"],"kamisatoayato":["er hydro% crit"],"kaveh":["atk% dendro% crit"],"candace":["er hp% crit","hp% hydro% crit","er hydro% crit"],"kaeya":["er cryo% crit"],"collei":["er dendro% crit"],"kujousara":["atk% electro% crit","em electro% crit"],"klee":["em pyro% crit"],"kirara":["hp% hp% crit","atk% dendro% crit"],"thoma":["em em em","er hp% crit","er em em"],"faruzan":["atk% anemo% crit"],"furina":["hp% hp% crit","hp% hydro% crit"],"freminet":["atk% cryo% crit"],"prune":["er atk% atk%"],"fischl":["em electro% crit"],"xianyun":["atk% atk% atk%"],"xingqiu":["er hydro% crit"],"xiangling":["atk% pyro% crit","em pyro% crit"],"hutao":["em pyro% crit"]};
+const MAIN_ADD = {"freminet":["em em crit"],"eula":["em em crit"],"charlotte":["em cryo% crit","atk% cryo% crit"],"xianyun":["atk% anemo% crit"],"kaedeharakazuha":["em atk% crit"],"raidenshogun":["em em em"],"travelerelectro":["em em em","em electro% crit"],"iansan":["em electro% crit"],"kaveh":["em atk% crit"],"mitya":["em em em"],"vesna":["atk% anemo% crit"],"travelercryo":["em atk% crit"],"travelerhydro":["em hydro% em","atk% hydro% crit"],"yumemizukimizuki":["er anemo% crit","em anemo% em"],"albedo":["def% def% crit"],"traveleranemo":["em em crit"],"dahlia":["er hp% crit","atk% hydro% crit"],"alyosha":["atk% atk% crit"],"thoma":["er pyro% crit"],"xiangling":["er pyro% atk%"],"razor":["em electro% crit"],"kachina":["def% def% crit"],"neuvillette":["er hp% crit","hp% hp% crit"],"sangonomiyakokomi":["er em em"],"baizhu":["em dendro% crit","er hp% em"],"xinyan":["em em em"],"lynette":["em em em"],"klee":["em em em"],"diona":["atk% cryo% crit"],"barbara":["atk% hydro% crit"],"yunjin":["def% def% crit"],"shenhe":["er cryo% crit"],"arlecchino":["atk% atk% crit"],"amber":["atk% atk% crit"],"ningguang":["atk% atk% crit"],"columbina":["hp% em crit"]};
 const mainList = m => {
   const out = [], seen = new Set();
   const push = (sands, goblet, circlet) => (['cr', 'cd', 'crit'].includes(circlet) ? ['cr', 'cd'] : [circlet]).forEach(c => {
@@ -2264,7 +2265,7 @@ const mainList = m => {
   const d = newMember(m.gc).mains;
   push(d.sands, d.goblet, d.circlet);
   push(m.mains.sands, m.mains.goblet, m.mains.circlet);
-  (MAIN_ALT[m.gc] || []).forEach(x => push(...x.split(' ')));
+  (MAIN_ALT[m.gc] || []).concat(MAIN_ADD[m.gc] || []).forEach(x => push(...x.split(' ')));
   push('er', d.goblet, d.circlet);
   return out;
 };
@@ -3013,7 +3014,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 2;
+const FIT_VER = 4;
 const optSig = st => JSON.stringify([FIT_VER, st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]), rotationOf(st).text, st.duration, st.enemyLv, st.res, st.particles]);
 
 /* ---- 모달 ---- */
@@ -3036,7 +3037,7 @@ const PATCH = [];
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 7;   // 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 9;   // 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
