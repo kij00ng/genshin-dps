@@ -1381,9 +1381,20 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     };
   }
 
+  /* 원충 예외 (2026-12-07 점검, docs/site/exceptions-audit.md). 보통은 "원충은 자기 원소폭발을 채우는 데만 쓰이고, 치명은 에너지와 상관없다"고 본다.
+       erDmg  원충이 피해도 올림: 라이덴, 모나, 알료샤, 절연의 기치 4세트, 예초의 번개
+       erGive 원충이 높을수록 고정 에너지(또는 파티원 원충)를 더 줌: 라이덴·사라(파티), 번개 여행자(활성 캐릭터), 도리(자기)
+       critE  치명타가 터지면(에스코피에는 치확만큼) 에너지가 나옴: 페보니우스 무기, 에스코피에 4돌, 로자리아 4돌, 클레 */
+  function links(m) {
+    const four = g => m.sets && (m.sets.length === 1 || m.sets[0] === m.sets[1]) && m.sets[0] === g;
+    return { erDmg: ['raidenshogun', 'mona', 'alyosha'].includes(m.gc) || m.weapon === 'engulfinglightning' || !!four('emblemofseveredfate'),
+      erGive: ['raidenshogun', 'kujousara', 'travelerelectro', 'dori'].includes(m.gc),
+      critE: /^favonius/.test(m.weapon || '') || m.gc === 'klee' || ((m.gc === 'escoffier' || m.gc === 'rosaria') && m.cons >= 4) };
+  }
+
   /* 원충 부옵션 r개(sandsER면 원충 모래)일 때 성공하는 원소폭발 수 (에너지 무시 계산의 기록을 다시 걸어 본다.
      모자라면 건너뛰고 에너지를 다음 기회로 넘긴다) */
-  function burstsAt(rec, i, dER) {
+  function burstsAt(rec, i, dER, drain) {
     const e = rec.energy[i];
     if (!e || !e.runs || !e.runs.length) return 0;
     let n = 0;
@@ -1391,16 +1402,24 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       let E = e.e0;
       for (const [amt, raw, flat, cost] of run) {
         E = Math.max(0, Math.min(e.max, E + amt + raw * dER + flat));
-        if (E >= cost - 0.5) { n++; E = 0; }
+        if (E >= cost - 0.5) { n++; E = drain ? 0 : Math.max(0, E - cost); }   // 플린스·바레사의 짧은 원소폭발은 30만 쓴다
       }
     }
     return n / e.runs.length;
   }
   /* 시험할 원충 개수: 원소폭발 수가 거의 최대가 되는 최소 개수, 그 아래에서 크게 바뀌는 곳 최대 2개, 0개 */
   function erLevels(env, rec, i, m, mains, base) {
+    const L = erWalk(env, rec, i, m, mains, base, false), e = rec.energy[i];
+    if (!e.runs || !e.runs.some(run => run.some(b => b[3] < e.max - 0.5))) return L;
+    /* 일부만 쓰는 원소폭발: 로테이션이 에너지가 가득 찼을 때만 쓰게 돼 있으면(플린스) 다 쓰는 것처럼 움직이고, 30만 있어도 쓰면(바레사) 쓴 만큼만
+       준다. 어느 쪽인지 기록으로는 알 수 없어 둘 다 시험한다 (실제 계산으로 고른다) */
+    const D = erWalk(env, rec, i, m, mains, base, true);
+    return { levels: [...new Set([...L.levels, ...D.levels])].sort((x, y) => y - x), need: Math.max(L.need, D.need), top: L.top, total: L.total };
+  }
+  function erWalk(env, rec, i, m, mains, base, drain) {
     const s = env.sub(m).er, caps = env.caps(Object.assign({}, m, { mains }));
     const baseEr = (base.subs.er || 0) * s + (base.mains.sands === 'er' ? env.main(m, 'sands', 'er') : 0);
-    const at = r => burstsAt(rec, i, r * s + (mains.sands === 'er' ? env.main(m, 'sands', 'er') : 0) - baseEr);
+    const at = r => burstsAt(rec, i, r * s + (mains.sands === 'er' ? env.main(m, 'sands', 'er') : 0) - baseEr, drain);
     const c = []; for (let r = 0; r <= caps.er; r++) c.push(at(r));
     const top = c[caps.er];
     const lo = c.findIndex(v => v >= top - Math.max(0.1, top * 0.02));
@@ -1474,7 +1493,7 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     opt = opt || {};
     const full = new Set(opt.full || idxs), lock = opt.lockMains || (() => false);
     let calls = 0;
-    let iters = opt.iters || 8;
+    const ITERS = opt.iters || 8; let iters = ITERS;
     const run = (ms, ign) => { if (opt.stopped && opt.stopped()) return Promise.reject(new Error('cancelled')); calls++; return env.run(env.gcsl(ms, ign), iters); };
     const log = opt.log || (() => {});
     const prog = f => { if (opt.onProgress) opt.onProgress(f); };
@@ -1482,17 +1501,22 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     if (!opt.warm) idxs.forEach(i => { x[i].subs = startSubs(env, x[i], opt.scale ? opt.scale(x[i]) : 'atk%'); });
     const withSub = (i, subs, mains) => x.map((m, j) => j === i ? Object.assign({}, m, { subs, mains: mains || m.mains }) : m);
 
-    const ignBase = x.map(copy);
-    const ign = await run(x, true);
+    const link = x.map(links), linked = link.some(l => l.erGive || l.critE);
+    let ignBase = x.map(copy);
+    let ign = await run(x, true);
     // 원충은 원소폭발이 거의 빠지지 않는 단계에서 출발해, 더 낮은 단계가 나은지 실제 계산으로 비교한다
     idxs.forEach(i => {
       const need = erLevels(env, ign, i, x[i], x[i].mains, ignBase[i]).need, s = Object.assign({}, x[i].subs), caps = env.caps(x[i]);
       let d = need - (s.er || 0);
+      if (d < 0 && (link[i].erGive || link[i].erDmg)) return;   // 이 원충이 파티 에너지·피해에도 쓰이므로 빼고 출발하지 않는다 (기록도 이 원충으로 만든 것)
       for (let g = 0; d > 0 && g < 60; g++) { const k = ['cd', 'cr', ...OTHER].sort((a, b) => (s[b] || 0) - (s[a] || 0))[0]; if (!(s[k] > 0)) break; s[k]--; s.er = (s.er || 0) + 1; d--; }
       for (let g = 0; d < 0 && g < 60; g++) { const k = ['cr', 'cd', ...OTHER].find(q => (s[q] || 0) < caps[q]); if (!k) break; s.er--; s[k] = (s[k] || 0) + 1; d++; }
       x[i].subs = tidy(s);
     });
     let rec = await run(x);
+    // 원충이 모자랄 수 있는 캐릭터 (원충을 하나도 안 줘도 원소폭발이 안 빠지는 캐릭터는 에너지를 더 받아도 달라질 것이 없다)
+    const needs = x.map((m, i) => idxs.includes(i) && erLevels(env, ign, i, m, m.mains, ignBase[i]).need > 0);
+    const erOf = m => (m.mains.sands === 'er' ? 100 : 0) + (m.subs.er || 0), crOf = m => (m.mains.circlet === 'cr' ? 100 : 0) + (m.subs.cr || 0);
     // 난수에 따라 크게 흔들리는 파티는 반복을 늘린다
     if (rec.se > rec.exp * 0.01) { iters *= 2; rec = await run(x); }
     prog(0.05);
@@ -1505,10 +1529,22 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     for (const i of idxs) lists[i] = full.has(i) && !lock(i) ? env.list(x[i]) : [x[i].mains];
     const dead = {};   // 크게 밀린 주옵션 조합은 다시 시험하지 않는다
     const mk = ms => SLOTS.map(k => ms[k]).join('/');
-    const rounds = opt.rounds || 5;
+    const rounds = opt.rounds || (linked && !opt.full ? 7 : 5);   // 서로 얽힌 파티는 자리를 잡는 데 더 걸린다
+    let multiLeft = opt.full ? 1 : 2;   // 함께 바꾸기는 계산이 많이 들어 순위의 각 줄에서는 한 번, 파티 계산에서는 두 번까지만
+    let old = null;   // 처음의 에너지 기록: 그때의 원충 단계도 함께 시험한다
     const lvl = (i, mains) => erLevels(env, ign, i, x[i], mains, ignBase[i]);
 
+    slopes.er = slopes.er || {};
+    full.forEach(i => { delete slopes.er[i]; });   // 순위: 장비가 바뀐 캐릭터는 다시 잰다
     for (let round = 0; round < rounds; round++) {
+      // 누군가의 원충·치명이 파티의 에너지를 바꾸는 파티: 바뀐 배분으로 에너지 기록을 다시 만든다
+      if (round > 0 && linked && link.some((l, i) => (l.erGive && erOf(x[i]) !== erOf(ignBase[i])) || (l.critE && x.some((m, j) => j !== i && needs[j]) && crOf(x[i]) !== crOf(ignBase[i])))) { old = old || { ign, ignBase }; ignBase = x.map(copy); ign = await run(x, true); }
+      // 원충이 피해도 올리는 캐릭터: 에너지를 무시한 채 원충만 5개 더 줘서 피해가 오르는 양을 잰다
+      const erd = idxs.filter(i => link[i].erDmg && slopes.er[i] === undefined);
+      if (erd.length) {
+        const b = await run(x, true), rs = await Promise.all(erd.map(i => run(withSub(i, Object.assign({}, x[i].subs, { er: (x[i].subs.er || 0) + 5 })), true)));
+        erd.forEach((i, q) => { slopes.er[i] = (rs[q].exp - b.exp) / 5; });
+      }
       // 스탯 가치: 처음에는 네 가지를 5개씩, 그다음은 효과가 있던 것만 2개씩 (지금 배분 근처에서 다시)
       await Promise.all(idxs.map(i => {
         if (!full.has(i)) return null;
@@ -1531,52 +1567,92 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
           if (dead[i + mk(ms)]) continue;
           const b = ms.sands + '/' + ms.goblet + '/' + (isCrit(ms.circlet) ? 'crit' : ms.circlet);
           const L = lvl(i, ms), same = sameMains(Object.assign({}, ms, { circlet: 0 }), Object.assign({}, x[i].mains, { circlet: 0 }));
-          if (ms.sands === 'er' && x[i].mains.sands !== 'er' && lvl(i, x[i].mains).need < 5 && L.top - lvl(i, x[i].mains).top < 0.3) continue;   // 원충 모래는 부옵션으로 모자라거나 많이 들 때만
+          if (ms.sands === 'er' && !link[i].erDmg && x[i].mains.sands !== 'er' && lvl(i, x[i].mains).need < 5 && L.top - lvl(i, x[i].mains).top < 0.3) continue;   // 원충 모래는 부옵션으로 모자라거나 많이 들 때만
           const er = round === 0 || !same ? L.need : x[i].subs.er || 0;
           const v = allocate(env, rec, F, i, x[i], ms, er, slopes[i]).v;
           const o = byBase.get(b);
           if (!o || v > o.v) byBase.set(b, { ms, v, same, L, er });
         }
         for (const { ms, same, L, er } of byBase.values()) {
-          if (!same) { add(ms, er); if (round === 0) continue; }
+          // 원충이 피해도 올리면: 원충 개수마다 (치명·다른 스탯 + 원충의 피해)를 비교해 가장 좋은 개수도 시험한다
+          if (link[i].erDmg && slopes.er[i] > 0) {
+            let any = null, ok = null;
+            for (let q = 0; q <= env.caps(Object.assign({}, x[i], { mains: ms })).er; q++) {
+              const v = allocate(env, rec, F, i, x[i], ms, q, slopes[i]).v + slopes.er[i] * q;
+              if (!any || v > any.v) any = { v, q };
+              if (q >= L.need && (!ok || v > ok.v)) ok = { v, q };
+            }
+            add(ms, any.q); if (ok) add(ms, ok.q);
+          }
+          if (!same) { add(ms, er); if (old) add(ms, erLevels(env, old.ign, i, x[i], ms, old.ignBase[i]).need); if (round === 0) continue; }
           else {
             add(ms, er);
-            if (full.has(i) || round === 0) L.levels.forEach(r => add(ms, r));
+            if (full.has(i) || round === 0) { L.levels.forEach(r => add(ms, r)); if (old) erLevels(env, old.ign, i, x[i], ms, old.ignBase[i]).levels.forEach(r => add(ms, r)); }
             if (round > 0 && full.has(i)) { const e = x[i].subs.er || 0; add(ms, e + 1); if (e > 0) add(ms, e - 1); if (e > 2) add(ms, e - 2); }
           }
         }
       }
-      if (!tries.length) break;
       const rs = await Promise.all(tries.map(t => run(withSub(t.i, t.subs, t.mains)).catch(() => null)));
       if (opt.stopped && opt.stopped()) throw new Error('cancelled');
       prog((round + 0.8) / rounds);
-      const top = {};
+      const top = {}, bestOf = {};
       tries.forEach((t, q) => {
         t.r = rs[q]; if (!t.r) return;
-        const changed = !sameMains(t.mains, x[t.i].mains);
+        const k = t.i + mk(t.mains);
+        if (!sameMains(t.mains, x[t.i].mains)) bestOf[k] = Math.max(bestOf[k] || 0, t.r.exp);
         if (!top[t.i] || t.r.exp > top[t.i].r.exp) top[t.i] = t;
-        if (changed && t.r.exp < rec.exp * 0.97) dead[t.i + mk(t.mains)] = true;
       });
+      Object.keys(bestOf).forEach(k => { if (bestOf[k] < rec.exp * 0.97) dead[k] = true; });   // 같은 조합을 원충만 바꿔 여러 번 시험했으면 가장 좋은 것으로
       log({ round, exp: rec.exp, tries: tries.map(t => [t.i, mk(t.mains), JSON.stringify(t.subs), t.r && Math.round(t.r.exp)]) });
       const gains = Object.values(top).filter(t => t.r.exp > rec.exp * 1.0005).sort((a, b) => b.r.exp - a.r.exp);
-      if (!gains.length) break;
       const before = rec.exp;
       if (gains.length === 1) { const t = gains[0]; x = withSub(t.i, t.subs, t.mains); rec = t.r; }
-      else {
+      else if (gains.length) {
         // 모두 합친 것과, 가장 많이 오른 것 하나만 바꾼 것 중 나은 쪽
         let y = x; gains.forEach(t => { y = y.map((m, j) => j === t.i ? Object.assign({}, m, { subs: t.subs, mains: t.mains }) : m); });
         const r = await run(y);
         if (r.exp >= gains[0].r.exp) { x = y; rec = r; } else { const t = gains[0]; x = withSub(t.i, t.subs, t.mains); rec = t.r; }
       }
       prog((round + 1) / rounds);
-      if (rec.exp < before * 1.001) break;
+      const on = rec.exp >= before * 1.001;
+      // 출발할 때만 오차가 커서(원소폭발이 들쭉날쭉) 두 배로 돌린 것이면, 배분이 자리 잡은 뒤에는 원래 횟수로 (라이덴처럼 느린 파티만)
+      if (link.some(l => l.erGive) && iters > ITERS && rec.se < rec.exp * 0.008) { iters = ITERS; rec = await run(x); }
+      if (on) continue;
+      // 한 명씩 바꿔서는 더 오르지 않는다. 원충이나 치명이 에너지를 바꾸는 캐릭터: 그 캐릭터의 원충(치확)을 4개 옮기고, 달라진 에너지만큼 파티원 원충도 함께 옮긴 것을 시험한다
+      if (multiLeft-- <= 0) break;
+      const multi = [];
+      await Promise.all(idxs.filter(i => full.has(i) && needs.some((n, j) => n && (j !== i || link[i].erGive))).map(async i => {
+        const caps = env.caps(x[i]), s = x[i].subs, vars = [];
+        const push = v => { if (JSON.stringify(tidy(v)) !== JSON.stringify(tidy(s))) vars.push(tidy(v)); };
+        if (link[i].erGive) [4, -4].forEach(d => push(allocate(env, rec, critFn(rec, i), i, x[i], x[i].mains, Math.max(0, Math.min(caps.er, (s.er || 0) + d)), slopes[i]).subs));
+        if (link[i].critE) {
+          const up = Math.min(4, caps.cr - (s.cr || 0), s.cd || 0), dn = Math.min(4, s.cr || 0, caps.cd - (s.cd || 0));
+          if (up > 0) push(Object.assign({}, s, { cr: (s.cr || 0) + up, cd: s.cd - up }));
+          if (dn > 0) push(Object.assign({}, s, { cr: s.cr - dn, cd: (s.cd || 0) + dn }));
+        }
+        await Promise.all(vars.map(async v => {
+          const y = withSub(i, v).map(copy), ig = await run(y, true);
+          idxs.forEach(j => {
+            if (j === i) return;
+            const d = erLevels(env, ig, j, y[j], y[j].mains, y[j]).need - lvl(j, x[j].mains).need;
+            if (d) y[j].subs = allocate(env, rec, critFn(rec, j), j, x[j], x[j].mains, Math.max(0, (x[j].subs.er || 0) + d), slopes[j]).subs;
+          });
+          multi.push({ y });
+        }));
+      }));
+      if (!multi.length) break;
+      await Promise.all(multi.map(async m => { m.r = await run(m.y).catch(() => null); }));
+      const mb = multi.filter(m => m.r).sort((a, b) => b.r.exp - a.r.exp)[0];
+      log({ round, exp: rec.exp, tries: [], multi: multi.filter(m => m.r).map(m => [Math.round(m.r.exp), m.y.map((z, j) => j + ':' + JSON.stringify(z.subs)).filter((t, j) => JSON.stringify(m.y[j].subs) !== JSON.stringify(x[j].subs)).join(' ')]) });
+      if (!mb || mb.r.exp <= rec.exp * 1.0005) break;
+      x = mb.y; rec = mb.r;
     }
     // 부옵션 원충을 상한까지 넣어도 원소폭발이 빠지는 캐릭터 (페보니우스 자동 배정에 쓴다)
     const capped = idxs.filter(i => { const L = lvl(i, x[i].mains); return L.total - L.top >= 0.5 && ign.energy[i].bursts - rec.energy[i].bursts >= 0.5; });
     return { mains: x.map(m => m.mains), subs: x.map(m => tidy(m.subs || {})), res: rec, capped, slopes, calls, ign };
   }
 
-  const API = { fit, critFn, burstsAt, erLevels, allocate, startSubs };
+  const API = { fit, links, critFn, burstsAt, erLevels, allocate, startSubs };
   root.FIT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -2937,7 +3013,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 1;
+const FIT_VER = 2;
 const optSig = st => JSON.stringify([FIT_VER, st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]), rotationOf(st).text, st.duration, st.enemyLv, st.res, st.particles]);
 
 /* ---- 모달 ---- */
@@ -2960,7 +3036,7 @@ const PATCH = [];
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 6;   // 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 7;   // 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
