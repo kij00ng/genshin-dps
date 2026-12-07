@@ -1827,12 +1827,10 @@ Object.assign(SET_DEF_CHAR, { klee: 'adaycarvedfromrisingwinds', yanfei: 'crimso
 // 캐릭터별 기본 주옵션 (계산 전 출발점. "계산하기"를 누르면 자동 최적화가 다시 고른다).
 // 산드로네·오데트: 피해 대부분이 별 초전도(원소 피해 보너스가 붙지 않는 직접 피해)라 공격력 성배가 높다 —
 // 산드로네 116.4k(공격력) vs 111.6k(얼음 피해), 파티 전체 자동 맞춤도 둘 다 공격력 성배를 고름, 2026-11-28
-// 나머지: 사용자 목록 중 가이드 추천과 일치하는 칸 (2026-11-28). 여기서 정한 왕관은 무기 부옵션으로 뒤집지 않는다.
-// 자동 최적화가 바꾸지 않는 주옵션 (2026-11-29): 야에 미코 왕관은 치확 고정.
-//   기본 파티에서 치피 왕관(63.9%/237.9%)과 치확 왕관(78.5%/195.6%)이 파티 DPS 0.07% 차이(오차)라 균형 잡힌 쪽으로 고정
-// 미탸 왕관 치확, 오데트 왕관 치피 고정 (사용자 지정, 2026-12-01): 기본값만 정해 두면 계산 후 자동 최적화가 바꿀 수 있다
-const MAIN_LOCK = { yaemiko: { circlet: 'cr' }, mitya: { circlet: 'cr' }, odette: { circlet: 'cd' } };
-const MAINS_DEF_CHAR = { sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' },
+// 나머지: 사용자 목록 중 가이드 추천과 일치하는 칸 (2026-11-28).
+// 모두 처음 계산할 때 바꿀 것을 줄이려는 출발점일 뿐이고, 자동 최적화가 다른 주옵션으로 바꿀 수 있다
+// (2026-12-07 사용자 지정: 예전의 캐릭터별 고정 — 야에 미코·미탸 치확 왕관, 오데트 치피 왕관 — 은 없애고 기본값으로만 둔다)
+const MAINS_DEF_CHAR = { sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' }, yaemiko: { circlet: 'cr' },
   diluc: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' }, dehya: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   klee: { sands: 'atk%', goblet: 'pyro%', circlet: 'cr' }, hutao: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   bennett: { sands: 'er', goblet: 'hp%', circlet: 'heal' }, gaming: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' },
@@ -1916,9 +1914,6 @@ function sane(m) {
   // 예전 버전의 'gcsim 최적화'(opt)는 최적화 버튼이 없어져 다시 돌릴 방법이 없다 → 자동 최적화로 바꿔 장비가 바뀌면 다시 맞춘다
   if (!m.subsSrc || m.subsSrc === 'opt') m.subsSrc = m.subs ? 'auto' : 'default';
   if (m.mainsAuto == null) m.mainsAuto = true;
-  // 고정 주옵션: 자동 최적화를 쓰는 캐릭터는 저장된 값과 달라도 고정값으로 되돌린다 (부옵션은 다시 맞춤)
-  const lk = typeof MAIN_LOCK !== 'undefined' && MAIN_LOCK[m.gc];
-  if (lk && m.mainsAuto !== false && Object.keys(lk).some(k => m.mains[k] !== lk[k])) { Object.assign(m.mains, lk); if (m.subsSrc === 'auto') { m.subs = null; m.subsSrc = 'default'; } }
   if (m.subsSrc === 'default') m.subs = null;
   return m;
 }
@@ -2104,10 +2099,10 @@ const FIT_ITERS = 8;
 /* 부옵션·주옵션 최적화 공통: st의 idxs 캐릭터를 같은 시드 짧은 계산으로 맞춘다 (erfit.js의 optimizeAll) */
 // 후보 스탯·주옵션: 캐릭터 분류로 좁히지 않고 전부 (버프에 쓰는 스탯이 피해 계수와 다른 서포터가 많아서). 고르는 건 측정값이 한다
 const OPT_KEYS = m => ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em', 'er'];
-const MAIN_OPTS = m => { const c = CH[m.gc], lk = MAIN_LOCK[m.gc] || {};
-  return { sands: lk.sands ? [lk.sands] : ['atk%', 'hp%', 'def%', 'em', 'er'],
-    goblet: lk.goblet ? [lk.goblet] : [c.ele ? c.ele + '%' : 'phys%', 'atk%', 'hp%', 'def%', 'em'],
-    circlet: lk.circlet ? [lk.circlet] : ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em'] }; };
+const MAIN_OPTS = m => { const c = CH[m.gc];
+  return { sands: ['atk%', 'hp%', 'def%', 'em', 'er'],
+    goblet: [c.ele ? c.ele + '%' : 'phys%', 'atk%', 'hp%', 'def%', 'em'],
+    circlet: ['cr', 'cd', 'atk%', 'hp%', 'def%', 'em'] }; };
 /* 원소폭발이 에너지가 아니라 자기 자원을 쓰는 캐릭터(스커크: 뱀의 교활, 마비카: 투지 — 원소 에너지 최대치 0)는
    "에너지 무시" 계산에서 원소폭발이 자원 조건까지 무시해 더 많이 나온다. 원충 부족 판정에서 뺀다 (원충을 넣어도 소용없다) */
 const NO_ENERGY_BURST = new Set(['skirk', 'mavuika']);
@@ -3112,13 +3107,12 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     const s0 = b0 && b0.stats && b0.stats[i];
     if (s0) critBase = Math.max(0, Math.min(1, s0.cd / 2) - s0.cr);
   }
-  const lockC = (MAIN_LOCK[state.members[i].gc] || {}).circlet;
   const critTune = async (r, res) => {
     const s0 = critBase != null && res && res.stats && res.stats[i];
     if (!s0) return res;
     const m = r.st.members[i], subs = m.subs || subsOf(m), cur = m.mains.circlet;
     const S5 = GC3.SUB5, M5 = GC3.MAIN5, T = (subs.cr || 0) + (subs.cd || 0);
-    const circs = ['cr', 'cd'].includes(cur) && !lockC && mode !== 'light' && m.mainsAuto !== false ? ['cr', 'cd'] : [cur];
+    const circs = ['cr', 'cd'].includes(cur) && mode !== 'light' && m.mainsAuto !== false ? ['cr', 'cd'] : [cur];
     const E = (c, k) => {
       const cr = s0.cr + (k - (subs.cr || 0)) * S5.cr + ((c === 'cr') - (cur === 'cr')) * M5.cr;
       const cd = s0.cd + ((T - k) - (subs.cd || 0)) * S5.cd + ((c === 'cd') - (cur === 'cd')) * M5.cd;
