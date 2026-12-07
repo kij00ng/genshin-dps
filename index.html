@@ -1889,13 +1889,8 @@ function newMember(gc) {
   }
   if (SET_DEF_CHAR[gc]) m.sets = [].concat(SET_DEF_CHAR[gc]);  // 배열이면 2+2세트
   if (MAINS_DEF_CHAR[gc]) m.mains = Object.assign({}, m.mains, MAINS_DEF_CHAR[gc]);
-  // 치명 왕관 첫 추정: 무기 부옵션이 치확이면 치피 왕관, 치피면 치확 왕관 (원충 맞출 때 실제로 둘 다 돌려 보고 정함)
   m.mainsAuto = true;
   if (REFINE_DEF_CHAR[gc]) m.refine = REFINE_DEF_CHAR[gc];
-  if (['cr', 'cd'].includes(m.mains.circlet) && WP[m.weapon] && !(MAINS_DEF_CHAR[gc] && MAINS_DEF_CHAR[gc].circlet)) {
-    if (WP[m.weapon].sub === '치명타 확률') m.mains.circlet = 'cd';
-    else if (WP[m.weapon].sub === '치명타 피해') m.mains.circlet = 'cr';
-  }
   return m;
 }
 function defaultState() {
@@ -3103,9 +3098,52 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const quick = rows.filter(r => !r.res && !r.cur);
   pending += quick.length;
   draw();
-  // 1단계: 원충만 다시 맞춰서 짧게 (자동 최적화가 아니면 부옵션 그대로 20회)
+  /* 1단계 치명 맞춤 (2026-12-07): 1단계는 원충만 맞추므로, 무기·세트가 치명타 확률을 크게 바꾸면(예: 여명신검 치확 +28%)
+     치확이 100%를 넘거나 모자란 채로 비교돼 후보가 낮게 나와 끝까지 계산할 후보에서 빠졌다.
+     gcsim 결과의 캐릭터 스탯(전투 시작 때 치확·치피: 무기 부옵션, 무기·세트의 상시 효과 포함)으로 계산한다.
+     지금 장비는 주·부옵션 전체를 맞춘 상태라 치명 균형이 맞다고 보고, 전투 중 추가 치확(파티원 버프 등)을
+     b = min(1, 치피/2) − 치확 으로 어림한다. 후보마다 치확 굴림 ↔ 치피 굴림(2:1 같은 값)과 치명 왕관을 바꿔
+     (1 + min(치확 + b, 1) × 치피)가 가장 큰 배분을 찾고, 1% 넘게 나아질 때만 한 번 더 짧게 계산해 높은 쪽을 쓴다.
+     옮기는 것은 치명 굴림 수 안에서뿐이라 원충·다른 부옵션은 그대로다 */
+  let critBase = null;
+  if (refit) {
+    const b0 = await GCPOOL.probe(baseKey, FIT_ITERS, 'rank').catch(() => null);
+    if (window._rank !== token) return;
+    const s0 = b0 && b0.stats && b0.stats[i];
+    if (s0) critBase = Math.max(0, Math.min(1, s0.cd / 2) - s0.cr);
+  }
+  const lockC = (MAIN_LOCK[state.members[i].gc] || {}).circlet;
+  const critTune = async (r, res) => {
+    const s0 = critBase != null && res && res.stats && res.stats[i];
+    if (!s0) return res;
+    const m = r.st.members[i], subs = m.subs || subsOf(m), cur = m.mains.circlet;
+    const S5 = GC3.SUB5, M5 = GC3.MAIN5, T = (subs.cr || 0) + (subs.cd || 0);
+    const circs = ['cr', 'cd'].includes(cur) && !lockC && mode !== 'light' && m.mainsAuto !== false ? ['cr', 'cd'] : [cur];
+    const E = (c, k) => {
+      const cr = s0.cr + (k - (subs.cr || 0)) * S5.cr + ((c === 'cr') - (cur === 'cr')) * M5.cr;
+      const cd = s0.cd + ((T - k) - (subs.cd || 0)) * S5.cd + ((c === 'cd') - (cur === 'cd')) * M5.cd;
+      return 1 + Math.min(cr + critBase, 1) * cd;
+    };
+    const e0 = E(cur, subs.cr || 0);
+    let best = { c: cur, k: subs.cr || 0, e: e0 };
+    for (const c of circs) {
+      const caps = GC3.liquidCaps({ mains: Object.assign({}, m.mains, { circlet: c }) });
+      for (let k = Math.max(0, T - caps.cd); k <= Math.min(caps.cr, T); k++) { const e = E(c, k); if (e > best.e + 1e-9) best = { c, k, e }; }
+    }
+    if (best.e < e0 * 1.01) return res;
+    const st = clone(r.st), x = st.members[i];
+    x.mains = Object.assign({}, x.mains, { circlet: best.c });
+    x.subs = Object.assign({}, subs, { cr: best.k, cd: T - best.k });
+    if (!x.subs.cr) delete x.subs.cr; if (!x.subs.cd) delete x.subs.cd;
+    const g = gcslOf(st);
+    const v = await GCPOOL.probe(g, FIT_ITERS, 'rank').catch(() => null);
+    if (!v || !(v.dps > res.dps)) return res;
+    r.st = st; r.gcsl = g; r.critTuned = true;
+    return v;
+  };
+  // 1단계: 원충만 다시 맞춰서 짧게 (자동 최적화가 아니면 부옵션 그대로 20회), 치명 균형도 위처럼 맞춤
   await Promise.all(quick.map(r => (refit
-      ? optimizeState(r.st, [i], { erOnly: true, tag: 'rank' }).then(o => { r.st.members[i].subs = o.subs[i]; r.gcsl = gcslOf(r.st); return o.res; })
+      ? optimizeState(r.st, [i], { erOnly: true, tag: 'rank' }).then(o => { r.st.members[i].subs = o.subs[i]; r.gcsl = gcslOf(r.st); return critTune(r, o.res); })
       : GCPOOL.quick(r.gcsl, QUICK, 'rank'))
     .then(v => { r.q = v; }, e => { if (e.message !== 'cancelled') r.err = e.message; })
     .finally(() => { pending--; soon(); })));
