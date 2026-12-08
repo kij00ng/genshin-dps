@@ -461,17 +461,19 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
         const swapHere = atSwap(alias[who] || who);
         if (k < 0) return retryGcs.length && swapHere && !chained(list) ? pre + retry(null) + all.slice(pre.length) : all;
         const gc = alias[who] || who;
-        const v = `__bw${++n}`;
+        // 원소폭발을 쓸 수 있는지는 원소폭발 바로 앞에서 확인한다: "skill, burst"면 스킬을 쓴 뒤에 봐야 스킬로 찬 에너지까지 센다
+        // (줄 앞에서 보면 두린·느비예트처럼 스킬 에너지로 원소폭발이 차는 캐릭터가 원소폭발을 놓친다. 플린스는 스킬을 써야 에너지 30짜리
+        //  원소폭발이 되는데, 줄 앞에서는 80이 필요하다고 본다). 한 줄에 원소폭발이 여럿이면 하나씩 나눠 확인한다.
         // 원소폭발을 건너뛸 때 그 뒤의 원소전투 스킬은 원소폭발 상태 전용 동작인 경우가 많다
         // (예: 데히야 "burst, skill:10"은 원소폭발 중 발차기 — 그대로 두면 일반 스킬 10번을 쿨타임마다 기다려 80초 → 242초).
-        // 원소폭발 앞의 동작은 그대로, 뒤의 스킬은 쿨타임이 3초 안에 끝나면 기다렸다가 한 번만 쓴다
-        // (행추 "burst, attack, skill"처럼 곧 돌아오는 스킬은 그대로 쓰게). 스킬을 못 쓰면 그 뒤 동작도 뺀다
-        // (타르탈리아처럼 스킬이 자세를 바꾸는 경우 뒤의 강공격이 오류가 난다).
-        // 한 줄에 원소폭발이 여럿이면(플린스 월광 형태 원소폭발 등) 첫 원소폭발만 뺀다.
-        let rest;
-        // 기다림 모드(opt.burstWait): 원소폭발만 빼고 나머지는 그대로 (KQM 원래 순서에 가장 가깝다)
-        if (opt.burstWait || list.filter(a => /^burst(\[[^\]]*\])?$/.test(a)).length > 1) rest = list.length > 1 ? `${who} ${list.filter((_, j) => j !== k).join(', ')};` : '';
-        else {
+        // 뒤의 스킬은 쿨타임이 3초 안에 끝나면 기다렸다가 한 번만 쓴다 (행추 "burst, attack, skill"처럼 곧 돌아오는 스킬은 그대로 쓰게).
+        // 스킬을 못 쓰면 그 뒤 동작도 뺀다 (타르탈리아처럼 스킬이 자세를 바꾸는 경우 뒤의 강공격이 오류가 난다).
+        // 기다림 모드(opt.burstWait)와 원소폭발이 여럿인 줄은 원소폭발만 빼고 나머지는 그대로 (KQM 원래 순서에 가장 가깝다)
+        const plain = opt.burstWait || list.filter(isBurst).length > 1;
+        const rp = retryGcs.includes(gc);
+        const line = l => l.length ? `${who} ${l.join(', ')};` : '';
+        const noBurst = (acts, v) => {
+          if (plain) return line(acts);
           let s = 0;
           const build = (acts) => {
             const out = [];
@@ -479,24 +481,27 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
             for (let j = 0; j < acts.length; j++) {
               const sk = acts[j].match(/^(skill(?:\[[^\]]*\])?)(?::\d+)?$/);
               if (!sk) { cur.push(acts[j]); continue; }
-              if (cur.length) out.push(`${who} ${cur.join(', ')};`);
+              if (cur.length) out.push(line(cur));
               const w = `${v}s${++s}`;
               const tail = build(acts.slice(j + 1));
               out.push(`let ${w} = f(); while !.${gc}.skill.ready && f() - ${w} < 180 { wait(6); } if .${gc}.skill.ready { ${who} ${sk[1]}; ${tail}}`);
               return out.join(' ');
             }
-            if (cur.length) out.push(`${who} ${cur.join(', ')};`);
+            if (cur.length) out.push(line(cur));
             return out.join(' ');
           };
-          const before = list.slice(0, k);
-          rest = (before.length ? `${who} ${before.join(', ')}; ` : '') + build(list.slice(k + 1));
-        }
-        rest = rest.trim();
-        const rp = retryGcs.includes(gc);
-        if (rp) rest = `__rp_${gc} = 1; ${rest}`.trim();
-        return `${pre}${chained(list) || !swapHere ? '' : retry(gc)}let ${v} = f(); while !.${gc}.burst.ready && f() - ${v} < 180 && `
-          + `((.${gc}.energy >= .${gc}.energymax - 15 && .${gc}.energy < .${gc}.energymax) || (.${gc}.energy >= .${gc}.energymax && .${gc}.burst.cd <= 180)) { wait(6); } `
-          + `if .${gc}.burst.ready { ${who} ${acts};${rp ? ` __rp_${gc} = 0;` : ''} }${rest ? ` else { ${rest} }` : ''}`;
+          return build(acts);
+        };
+        // 원소폭발마다 [원소폭발, 다음 원소폭발 앞까지]로 나눈다
+        const cut = list.map((a, j) => isBurst(a) ? j : -1).filter(j => j >= 0);
+        const parts = cut.map((j, q) => {
+          const tail = list.slice(j + 1, cut[q + 1]), v = `__bw${++n}`;
+          const rest = `${rp ? `__rp_${gc} = 1; ` : ''}${noBurst(tail, v)}`.trim();
+          return `let ${v} = f(); while !.${gc}.burst.ready && f() - ${v} < 180 && `
+            + `((.${gc}.energy >= .${gc}.energymax - 15 && .${gc}.energy < .${gc}.energymax) || (.${gc}.energy >= .${gc}.energymax && .${gc}.burst.cd <= 180)) { wait(6); } `
+            + `if .${gc}.burst.ready { ${line([list[j], ...tail])}${rp ? ` __rp_${gc} = 0;` : ''} }${rest ? ` else { ${rest} }` : ''}`;
+        });
+        return `${pre}${chained(list) || !swapHere ? '' : retry(gc)}${[line(list.slice(0, k)), ...parts].filter(Boolean).join(' ')}`;
       });
       if (retryGcs.length) {
         // 기억용 변수는 맨 앞(첫 active 줄 뒤)에 만든다
@@ -3026,7 +3031,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 4;
+const FIT_VER = 5;
 const optSig = st => JSON.stringify([FIT_VER, st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]), rotationOf(st).text, st.duration, st.enemyLv, st.res, st.particles]);
 
 /* ---- 모달 ---- */
