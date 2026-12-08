@@ -1661,8 +1661,9 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
    gcsim 워커 풀
    · main.wasm.gz를 한 번 받아 압축을 풀고 컴파일한 뒤, 워커 여러 개에 나눠 준다
    · run(gcsl, 반복 수): 반복을 워커 수만큼 나눠 돌리고 합친다 (메인 화면용)
-   · runOne(gcsl, 반복 수): 워커 하나에서 돌린다 (순위표처럼 후보가 많을 때)
-   · 같은 설정 문자열은 결과를 캐시한다 → 순위표 숫자와 적용 후 숫자가 같다
+   · runOne(gcsl, 반복 수): 워커 하나에서 돌린다
+   · expOne(gcsl, 반복 수): 워커 하나에서 치명 기댓값으로 돌린다 (순위표)
+   · 같은 설정 문자열은 결과를 캐시한다
    ===================================================================== */
 (function (root) {
   const WORKER_SRC = `
@@ -1699,6 +1700,11 @@ self.onmessage = async (e) => {
       const out = JSON.parse(self.fitRun(d.cfg, d.seeds.join(',')));
       if (out.error) throw new Error(out.error);
       self.postMessage({ id: d.id, ok: true, fit: out });
+    }
+    if (d.type === 'exp') {
+      const out = JSON.parse(self.fitRun(d.cfg, d.seeds.join(',')));
+      if (out.error) throw new Error(out.error);
+      self.postMessage({ id: d.id, ok: true, dps: out.exp, se: out.se });
     }
     if (d.type === 'caps') {
       self.postMessage({ id: d.id, ok: true, seed: typeof self.simulateSeed === 'function' });
@@ -1904,7 +1910,13 @@ self.onmessage = async (e) => {
       return r;
     })();
   }
-  /* 순위표: 후보 하나를 워커 하나에서. 시드 지원 시 모든 후보가 같은 시드 1..n을 쓴다 (같은 난수로 비교) */
+  /* 순위표: 후보 하나를 워커 하나에서, 치명타를 굴리지 않고 치확·치피로 구한 기댓값으로. 모든 후보가 같은 시드를 쓴다 (같은 난수로 비교).
+     후보 사이 차이의 오차가 기댓값 40회에서 치명타를 굴린 100회보다 작다 (파티 6개 확인, 2026-12-08).
+     부옵션 맞춤이 고를 때 쓴 시드(1000~)와 겹치지 않게 해서, 그 시드에서 운 좋게 높았던 배분이 높게 나오지 않게 한다 */
+  const expOne = (gcsl, iters, tag) => once('exp' + iters + ':' + cacheKey(gcsl), async () => {
+    const d = await enqueue(gcsl, iters, false, tag || 'rank', Array.from({ length: iters }, (_, i) => 1100 + i), 'exp');
+    return { dps: d.dps, se: d.se };
+  });
   const runOne = (gcsl, iters, tag) => seededOne(cacheKey(gcsl), gcsl, iters, tag || 'rank');
   /* 로테이션 고르기용 짧은 계산 (반복 수까지 키에 넣어 본 계산 캐시와 섞이지 않게) */
   const quick = (gcsl, iters, tag) => seededOne('quick' + iters + ':' + cacheKey(gcsl), gcsl, iters, tag || 'rank');
@@ -1921,7 +1933,7 @@ self.onmessage = async (e) => {
     S.queue = keep;
   };
 
-  root.GCPOOL = { init, run, fitRun, quick, runOne, caps, cached, cancelQueued, state: S, onStatus: f => S.listeners.push(f) };
+  root.GCPOOL = { init, run, fitRun, quick, runOne, expOne, caps, cached, cancelQueued, state: S, onStatus: f => S.listeners.push(f) };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>'use strict';
@@ -3037,7 +3049,7 @@ const PATCH = [];
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 9;   // 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 10;   // 10: 마지막 계산을 치명 기댓값 40회로, 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
@@ -3145,7 +3157,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     st.members.forEach(m => { if (!m.subs) m.subs = subsOf(m); });
     const g = gcslOf(st);
     const cur = g === baseKey;
-    return Object.assign({}, x, { st, gcsl: g, cur, res: refit ? null : GCPOOL.cached(g), pid: PATCH.push(x.patch) - 1 });
+    return Object.assign({}, x, { st, gcsl: g, cur, res: null, pid: PATCH.push(x.patch) - 1 });
   });
   // 다시 맞춘 주옵션이 지금 설정과 다르면 그 줄에 표시 (2026-12-07 사용자 결정)
   const SLOT = { sands: '모래', goblet: '성배', circlet: '왕관' };
@@ -3178,7 +3190,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
       list.map((x, n) => { const st = x.res;
         return `<tr${x.cur ? ' style="background:var(--curRow)"' : ''}><td class="n">${has(x) ? n + 1 : ''}</td>
         ${cols.map(c => `<td>${c[1](x)}</td>`).join('')}
-        <td class="n">${has(x) ? fmt(x.v) + (x.flag ? `<br><span class="tag" title="지금 로테이션으로 계산한 실제 값입니다. 이 단계를 적용하면 이 값이 나옵니다">로테이션 조정 필요 · 실제 ${fmt(x.res.dps)}</span>` : '')
+        <td class="n">${has(x) ? fmt(x.v) + (x.flag ? `<br><span class="tag" title="지금 로테이션으로 계산한 실제 값입니다">로테이션 조정 필요 · 실제 ${fmt(x.res.dps)}</span>` : '')
           + (x.res && refit && mainsDiff(x) ? `<br><span class="tag" title="이 후보에 맞게 주옵션도 바꾼 값입니다">${esc(mainsDiff(x))}</span>` : '')
           + (x.altRot ? `<br><span class="tag" title="KQM 로테이션은 올린 사람의 높은 운명의 자리에 맞춰 스킬 쿨타임을 기다립니다. 이 값은 쿨타임이 3초 넘게 남으면 그 스킬을 건너뛰도록 고친 로테이션으로 계산했습니다">낮은 운명의 자리용 로테이션</span>` : '')
           + (() => { const f = st && st.failed && st.failed[i]; if (!f) return ''; const w = (f.skill || 0) + (f.stamina || 0) + (f.burst || 0);
@@ -3192,6 +3204,11 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const soon = () => { if (dq) return; dq = true; setTimeout(() => { dq = false; draw(); }, 150); };
   const waits = v => { const f = v && v.failed && v.failed[i]; return f ? (f.skill || 0) + (f.stamina || 0) + (f.burst || 0) : 0; };
   const kqmRot = rotationOf(state).kind === 'kqm';
+  // 한 줄의 값: 치명 기댓값 40회. 행동을 기다린 시간(failed)은 기댓값 계산에 없어서 4회만 따로 돌린다
+  const value = async g => {
+    const [e, q] = await Promise.all([GCPOOL.expOne(g, 40, 'rank'), GCPOOL.quick(g, 4, 'rank')]);
+    return { dps: e.dps, se: e.se, failed: q.failed };
+  };
   const full = async r => {
     try {
       if (refit) {
@@ -3203,12 +3220,12 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         r.team = team.filter(j => j !== i).map(j => ({ j, mains: clone(r.st.members[j].mains), subs: clone(r.st.members[j].subs) }));
         PATCH[r.pid] = Object.assign({}, r.patch, { mains: clone(r.st.members[i].mains), subs: clone(r.st.members[i].subs), subsSrc: 'auto', __team: r.team });
       }
-      const v = await GCPOOL.runOne(r.gcsl, state.iters, 'rank');
+      const v = await value(r.gcsl);
       r.res = v;
       // KQM 로테이션이 이 단계에서 쓸 수 없는 행동을 기다리면(높은 돌파 전제 등) 낮은 돌파용으로 고친 로테이션으로도 재 보고 높은 쪽을 쓴다
       if (opts.altRotation && kqmRot && !r.cur && waits(v) >= 2) {
         const st = clone(r.st); st.adaptLow = true;
-        const alt = await GCPOOL.runOne(gcslOf(st), state.iters, 'rank').catch(() => null);
+        const alt = await value(gcslOf(st)).catch(() => null);
         if (alt && alt.dps > v.dps) { r.res = alt; r.altRot = true; PATCH[r.pid] = Object.assign({}, PATCH[r.pid], { __adaptLow: true }); }
       }
     } catch (e) { if (e.message !== 'cancelled') r.err = e.message; }
@@ -3263,7 +3280,7 @@ GCPOOL.caps && setTimeout(() => GCPOOL.caps().then(c => { SEEDED = !!c.seed; }).
 const rankRefits = i => state.autoER !== false && isAuto(state.members[i]);
 const rankHow = () => '<br><b>증감</b>은 지금 장비와 비교한 차이, <b>±</b>는 오차 범위(95%)입니다. '
   + (SEEDED ? '모든 후보를 같은 난수로 계산하므로, 차이가 ±보다 작아도 순서는 대체로 맞습니다. ' : '차이가 ±보다 작으면 순서가 바뀔 수 있습니다. ')
-  + '<b>적용</b>을 누르면 그 후보의 장비가 그대로 들어가 표와 같은 숫자가 나옵니다.';
+  + '<b>적용</b>을 누르면 그 후보의 장비가 그대로 들어갑니다. 순위는 치명타를 평균으로 계산하므로 파티 화면의 DPS와 조금 다를 수 있습니다.';
 const rankSub = i => (rankRefits(i)
   ? '로테이션은 바꾸지 않고, 후보마다(지금 장비 포함) 이 캐릭터의 주옵션·부옵션을 새로 맞춥니다. 맞춘 주옵션이 지금 고른 것과 다르면 그 줄에 표시합니다. 자동 최적화를 쓰는 다른 파티원도 함께 맞추므로, 예를 들어 원충 무기 덕분에 파티원이 원충을 덜 챙겨도 되는 이득도 순위에 들어갑니다. '
   : '로테이션과 주옵션·부옵션은 바꾸지 않고 비교합니다. ') + rankHow();
