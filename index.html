@@ -2387,7 +2387,9 @@ function autoFit() {
 }
 const ignOf = (g, it) => g.replace(/^options /m, 'options ignore_burst_energy=true ').replace(/iteration=\d+/, 'iteration=' + it);
 // 순위표 등은 원충 맞춤이 끝난 부옵션으로 계산해야 한다
-const fitReady = () => needFit(state) ? autoFit() : (fit.running ? fit.promise : Promise.resolve());
+// 맞춤이 끝난 뒤 페보니우스 자동 배정 등으로 다시 맞추는 경우가 있어, 장비가 더 바뀌지 않을 때까지 기다린다
+// (예전에는 첫 맞춤만 기다려서, 파티를 불러오자마자 연 순위가 중간 장비를 '현재'로 계산하고 저장된 순위표도 다시 못 썼음, 2026-12-11)
+const fitReady = async () => { for (let k = 0; k < 6; k++) { if (needFit(state)) await autoFit(); else if (fit.running) await fit.promise; else return; } };
 
 /* ---- 렌더 ---- */
 let last = { gcsl: null, res: null, err: null };
