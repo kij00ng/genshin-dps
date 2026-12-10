@@ -3115,7 +3115,7 @@ const RCACHE = (() => {
           subs: x.subs ? Object.assign({}, x.subs) : null });
       }
       out.forEach(({ r, res, q, x, mains, subs }) => {
-        r.res = res; r.q = q; r.quickOnly = !!x.qo; r.hidden = !!x.h && !r.cur; r.altRot = !!x.alt;
+        r.res = res; r.q = q; r.quickOnly = !!x.qo; r.hidden = !!x.h && !r.cur; r.altRot = !!x.alt; r.pruned = !!x.pr;
         if (mains) r.st.members[i].mains = mains;
         if (subs) r.st.members[i].subs = subs;
         let p = r.patch;
@@ -3132,7 +3132,7 @@ const RCACHE = (() => {
         const d = await db(); if (!d) return;
         const body = { at: Date.now(), rows: rows.map(r => {
           const p = PATCH[r.pid] || {}, m = r.st.members[i];
-          return { res: pick(r.res, i), q: pick(r.q, i), qo: !!r.quickOnly, h: !!r.hidden, alt: !!r.altRot,
+          return { res: pick(r.res, i), q: pick(r.q, i), qo: !!r.quickOnly, h: !!r.hidden, alt: !!r.altRot, pr: !!r.pruned,
             mains: m.mains ? { sands: m.mains.sands, goblet: m.mains.goblet, circlet: m.mains.circlet } : null,
             subs: m.subs || null, pp: p !== r.patch && p.subsSrc === 'auto', low: !!p.__adaptLow,
             team: p.__team ? p.__team.map(t => ({ j: t.j, mains: { sands: t.mains.sands, goblet: t.mains.goblet, circlet: t.mains.circlet }, subs: t.subs })) : null };
@@ -3209,6 +3209,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         ${cols.map(c => `<td>${c[1](x)}</td>`).join('')}
         <td class="n">${has(x) ? fmt(x.v) + (x.flag ? `<br><span class="tag" title="지금 로테이션으로 계산한 실제 값입니다">로테이션 조정 필요 · 실제 ${fmt(x.res.dps)}</span>` : '')
           + (x.res && refit && mainsDiff(x) ? `<br><span class="tag" title="이 후보에 맞게 주옵션도 바꾼 값입니다">${esc(mainsDiff(x))}</span>` : '')
+          + (x.pruned ? '<br><span class="tag" title="지금 옵션 그대로 짧게 계산한 값이 상위 10개보다 8% 넘게 낮아서, 계산 시간을 줄이려고 주옵션·부옵션을 다시 맞추지 않은 값입니다. 다시 맞추면 보통 0.2%쯤, 드물게 몇 % 오릅니다">옵션 안 맞춤</span>' : '')
           + (x.altRot ? `<br><span class="tag" title="KQM 로테이션은 올린 사람의 높은 운명의 자리에 맞춰 스킬 쿨타임을 기다립니다. 이 값은 쿨타임이 3초 넘게 남으면 그 스킬을 건너뛰도록 고친 로테이션으로 계산했습니다">낮은 운명의 자리용 로테이션</span>` : '')
           + (() => { const f = st && st.failed && st.failed[i]; if (!f) return ''; const w = (f.skill || 0) + (f.stamina || 0) + (f.burst || 0);
               return w >= 2 ? `<br><span class="tag" style="color:var(--warn)" title="로테이션이 이 장비나 단계에서는 바로 쓸 수 없는 행동을 기다린 시간입니다(예: 높은 운명의 자리를 전제로 짠 로테이션)">행동 대기 ${w.toFixed(0)}초</span>` : ''; })()
@@ -3222,6 +3223,11 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const waits = v => { const f = v && v.failed && v.failed[i]; return f ? (f.skill || 0) + (f.stamina || 0) + (f.burst || 0) : 0; };
   const kqmRot = rotationOf(state).kind === 'kqm';
   // 한 줄의 값: 치명 기댓값 40회. 행동을 기다린 시간(failed)은 기댓값 계산에 없어서 4회만 따로 돌린다
+  // 나쁜 후보 빼기 (2026-12-10): 후보마다 지금 옵션 그대로 8회 계산해 높은 순으로 다시 맞추고, 그 값이 이미 다시 맞춘 값의
+  // 10번째보다 8% 넘게 낮으면 주옵션·부옵션을 다시 맞추지 않고 계산만 한다 (순위 12개 시험에서 10위 안 후보를 놓친 적 없음)
+  const PRUNE_K = 10, PRUNE_M = 0.08, doneV = [];
+  const skip = r => { if (r.cur || r.q8 == null || doneV.length < PRUNE_K) return false;
+    return r.q8 < doneV.slice().sort((a, c) => c - a)[PRUNE_K - 1] * (1 - PRUNE_M); };
   const value = async g => {
     const [e, q] = await Promise.all([GCPOOL.expOne(g, 40, 'rank'), GCPOOL.quick(g, 4, 'rank')]);
     return { dps: e.dps, se: e.se, failed: q.failed };
@@ -3231,8 +3237,9 @@ async function rankRun(i, cands, title, sub, cols, opts) {
       if (refit) {
         // 이 캐릭터는 주옵션·원충·부옵션 전부, 파티원은 원충과 부옵션을 다시 맞춘다: 서포터가 페보니우스 같은 무기를 들면
         // 다른 파티원이 원충을 덜 써도 되는 이득까지 순위에 들어간다
-        const o = await optimizeState(r.st, team, { tag: 'rank', warm: true, full: [i], slopes: base.slopes, freeMains: true, stopped });
-        team.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); });
+        if (skip(r)) r.pruned = true;
+        else { const o = await optimizeState(r.st, team, { tag: 'rank', warm: true, full: [i], slopes: base.slopes, freeMains: true, stopped });
+          team.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); }); }
         r.gcsl = gcslOf(r.st);
         r.team = team.filter(j => j !== i).map(j => ({ j, mains: clone(r.st.members[j].mains), subs: clone(r.st.members[j].subs) }));
         PATCH[r.pid] = Object.assign({}, r.patch, { mains: clone(r.st.members[i].mains), subs: clone(r.st.members[i].subs), subsSrc: 'auto', __team: r.team });
@@ -3245,6 +3252,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         const alt = await value(gcslOf(st)).catch(() => null);
         if (alt && alt.dps > v.dps) { r.res = alt; r.altRot = true; PATCH[r.pid] = Object.assign({}, PATCH[r.pid], { __adaptLow: true }); }
       }
+      if (refit && !r.pruned) doneV.push(r.res.dps);
     } catch (e) { if (e.message !== 'cancelled') r.err = e.message; }
     pending--; soon(); maybeSave();
   };
@@ -3274,6 +3282,11 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     catch (e) { if (!stopped()) { rows.forEach(r => { r.err = e.message; }); pending = 0; draw(); } return; }
     if (stopped()) return;
     rows.forEach(r => team.forEach(j => { r.st.members[j].subs = clone(base.subs[j]); r.st.members[j].mains = clone(base.mains[j]); }));
+    if (todo.length > PRUNE_K + 5) {
+      await Promise.all(todo.map(async r => { try { r.q8 = (await GCPOOL.expOne(gcslOf(r.st), 8, 'rank')).dps; } catch (e) { r.q8 = Infinity; } }));
+      if (stopped()) return;
+      todo.sort((a, c) => ((c.cur ? 1 : 0) - (a.cur ? 1 : 0)) || (c.q8 - a.q8));
+    }
   }
   // 한꺼번에 시작하지 않고 몇 개씩 (끝난 줄부터 표에 나오도록)
   await Promise.all(Array.from({ length: refit ? 4 : todo.length }, async () => { while (todo.length && !stopped()) await full(todo.shift()); }));
