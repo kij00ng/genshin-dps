@@ -1657,7 +1657,45 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
     return { mains: x.map(m => m.mains), subs: x.map(m => tidy(m.subs || {})), res: rec, capped, slopes, calls, ign };
   }
 
-  const API = { fit, links, critFn, burstsAt, erLevels, allocate, startSubs };
+  /* 순위의 각 줄에 쓰는 작은 맞춤 (2026-12-11): 기록 2개(에너지 무시·그대로) → 주옵션 조합마다(치확/치피 왕관은 계산식으로 하나)
+     필요한 원충과 지금 원충으로 나눠 한 번씩 → 가장 좋은 것에서 원충 −2·−1·+1. 다른 스탯 가치는 파티 맞춤에서 잰 것(slopes)을 쓰고
+     파티원은 그대로 둔다. 순위 12개(620줄) 시험: 완전 맞춤의 13~39% 계산으로 상위 10 중 5/120만 바뀜 (docs/site/ranking-rebuild.md 17) */
+  async function quick(env, members, i, opt) {
+    opt = opt || {};
+    const run = (ms, ign) => { if (opt.stopped && opt.stopped()) return Promise.reject(new Error('cancelled')); return env.run(env.gcsl(ms, ign), opt.iters || 8); };
+    const x = members.map(copy), m = x[i];
+    const [ign, rec] = await Promise.all([run(x, true), run(x)]);
+    const F = critFn(rec, i), link = links(m), sl = (opt.slopes || {})[i], erS = ((opt.slopes || {}).er || {})[i] || 0;
+    const capEr = mns => env.caps(Object.assign({}, m, { mains: mns })).er;
+    const need = (mns, L) => {   // 원충이 피해도 올리면 계산식으로, 아니면 원소폭발이 거의 안 빠지는 최소 개수
+      if (!(link.erDmg && erS > 0)) return L.need;
+      let b = null;
+      for (let q = L.need; q <= capEr(mns); q++) { const v = allocate(env, rec, F, i, m, mns, q, sl).v + erS * q; if (!b || v > b.v) b = { v, q }; }
+      return b ? b.q : L.need;
+    };
+    const with_ = (mains, subs) => x.map((y, j) => j === i ? Object.assign({}, y, { mains, subs }) : y);
+    const curEr = m.subs.er || 0, byBase = new Map();
+    for (const mns of env.list(m)) {
+      const L = erLevels(env, ign, i, m, mns, m);
+      for (const er of new Set([need(mns, L), Math.min(curEr, capEr(mns))])) {
+        const a = allocate(env, rec, F, i, m, mns, er, sl);
+        const b = [mns.sands, mns.goblet, isCrit(mns.circlet) ? 'crit' : mns.circlet, er].join('/'), o = byBase.get(b);
+        if (!o || a.v > o.v) byBase.set(b, { mains: mns, subs: a.subs, er, v: a.v });
+      }
+    }
+    const cs = [...byBase.values()];
+    (await Promise.all(cs.map(c => run(with_(c.mains, c.subs))))).forEach((r, q) => { cs[q].exp = r.exp; });
+    let best = [{ mains: m.mains, subs: m.subs, exp: rec.exp }, ...cs].sort((a, b) => b.exp - a.exp)[0];
+    if (best.er !== undefined) {
+      const vs = [best.er - 2, best.er - 1, best.er + 1].filter(e => e >= 0 && e <= capEr(best.mains))
+        .map(e => ({ mains: best.mains, subs: allocate(env, rec, F, i, m, best.mains, e, sl).subs }));
+      (await Promise.all(vs.map(v => run(with_(v.mains, v.subs))))).forEach((r, q) => { vs[q].exp = r.exp; });
+      best = [best, ...vs].sort((a, b) => b.exp - a.exp)[0];
+    }
+    return { mains: best.mains, subs: tidy(best.subs) };
+  }
+
+  const API = { fit, quick, links, critFn, burstsAt, erLevels, allocate, startSubs };
   root.FIT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -1918,8 +1956,8 @@ self.onmessage = async (e) => {
   /* 순위표: 후보 하나를 워커 하나에서, 치명타를 굴리지 않고 치확·치피로 구한 기댓값으로. 모든 후보가 같은 시드를 쓴다 (같은 난수로 비교).
      후보 사이 차이의 오차가 기댓값 40회에서 치명타를 굴린 100회보다 작다 (파티 6개 확인, 2026-12-08).
      부옵션 맞춤이 고를 때 쓴 시드(1000~)와 겹치지 않게 해서, 그 시드에서 운 좋게 높았던 배분이 높게 나오지 않게 한다 */
-  const expOne = (gcsl, iters, tag) => once('exp' + iters + ':' + cacheKey(gcsl), async () => {
-    const d = await enqueue(gcsl, iters, false, tag || 'rank', Array.from({ length: iters }, (_, i) => 1100 + i), 'exp');
+  const expOne = (gcsl, iters, tag, from) => once('exp' + iters + (from ? '+' + from : '') + ':' + cacheKey(gcsl), async () => {
+    const d = await enqueue(gcsl, iters, false, tag || 'rank', Array.from({ length: iters }, (_, i) => 1100 + (from || 0) + i), 'exp');
     return { dps: d.dps, se: d.se };
   });
   const runOne = (gcsl, iters, tag) => seededOne(cacheKey(gcsl), gcsl, iters, tag || 'rank');
@@ -2302,6 +2340,14 @@ const maskIgn = (ign, members) => ign && ign.bursts ? Object.assign({}, ign, { b
 /* st의 idxs 캐릭터를 맞춘다 (위의 FIT.fit). o.freeMains: 사용자가 고른 주옵션도 바꿔 본다 (순위).
    파티 DPS 계산에서는 사용자가 고른 주옵션(mainsAuto === false)을 지킨다 */
 const SCALE_KEY = { hp: 'hp%', def: 'def%', em: 'em' };
+/* 순위 한 줄의 작은 맞춤 (FIT.quick): i만 맞추고 파티원은 그대로 */
+async function quickState(st, i, o) {
+  const ms = clone(st.members); ms.forEach(m => { m.subs = subsOf(m); });
+  const env = { run: (g, n) => GCPOOL.fitRun(g, n || FIT_ITERS, o.tag),
+    gcsl: (list, ign) => { const g = gcslOf(Object.assign({}, st, { members: list })); return ign ? ignOf(g, FIT_ITERS) : g; },
+    caps: GC3.liquidCaps, sub: GC3.subVals, main: GC3.mainOf, list: mainList };
+  return FIT.quick(env, ms, i, { slopes: o.slopes, stopped: o.stopped });
+}
 async function optimizeState(st, idxs, o) {
   o = o || {};
   const ms = clone(st.members);
@@ -3224,15 +3270,23 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const soon = () => { if (dq) return; dq = true; setTimeout(() => { dq = false; draw(); }, 150); };
   const waits = v => { const f = v && v.failed && v.failed[i]; return f ? (f.skill || 0) + (f.stamina || 0) + (f.burst || 0) : 0; };
   const kqmRot = rotationOf(state).kind === 'kqm';
-  // 한 줄의 값: 치명 기댓값 40회. 행동을 기다린 시간(failed)은 기댓값 계산에 없어서 4회만 따로 돌린다
   // 나쁜 후보 빼기 (2026-12-10): 후보마다 지금 옵션 그대로 8회 계산해 높은 순으로 다시 맞추고, 그 값이 이미 다시 맞춘 값의
   // 10번째보다 8% 넘게 낮으면 주옵션·부옵션을 다시 맞추지 않고 계산만 한다 (순위 12개 시험에서 10위 안 후보를 놓친 적 없음)
   const PRUNE_K = 10, PRUNE_M = 0.08, doneV = [];
+  // 파티 에너지를 바꾸는 후보(페보니우스, 라이덴처럼 파티에 에너지를 주는 캐릭터)는 파티원 원충도 함께 맞춰야 해서 완전 맞춤으로
+  const heavy = r => { const l = FIT.links(r.st.members[i]); return l.erGive || l.critE; };
   const skip = r => { if (r.cur || r.q8 == null || doneV.length < PRUNE_K) return false;
     return r.q8 < doneV.slice().sort((a, c) => c - a)[PRUNE_K - 1] * (1 - PRUNE_M); };
-  const value = async g => {
-    const [e, q] = await Promise.all([GCPOOL.expOne(g, 40, 'rank'), GCPOOL.quick(g, 4, 'rank')]);
-    return { dps: e.dps, se: e.se, failed: q.failed };
+  /* 한 줄의 값: 치명 기댓값 16회(N1). 지금 장비와 상위 줄은 24회(N2)를 더해 40회로 (2026-12-09). 행동을 기다린 시간(failed)은 기댓값 계산에 없어서
+     4회만 따로 돌린다. 16회만 돌린 줄에는 지금 장비의 (40회 ÷ 16회)를 곱한다: 같은 시드를 쓰므로 16회가 우연히 높거나 낮았던 만큼을 덜어 낸다 */
+  const N1 = 16, N2 = 24, TOP = 15, fewRows = cands.length <= TOP + 5;
+  let adj = 1;
+  const merge = (a, b) => { const n = N1 + N2, m = (N1 * a.dps + N2 * b.dps) / n, pv = (x, k) => x.se * x.se * (k - 1);
+    const v = (N1 * (pv(a, N1) + (a.dps - m) ** 2) + N2 * (pv(b, N2) + (b.dps - m) ** 2)) / n;
+    return { dps: m, se: Math.sqrt(v / (n - 1)) }; };
+  const value = async (g, more) => {
+    const [a, b, q] = await Promise.all([GCPOOL.expOne(g, N1, 'rank'), more ? GCPOOL.expOne(g, N2, 'rank', N1) : null, GCPOOL.quick(g, 4, 'rank')]);
+    return Object.assign(b ? merge(a, b) : { dps: a.dps * adj, se: a.se }, { raw: a, all: !!b, failed: q.failed });
   };
   const full = async r => {
     try {
@@ -3240,19 +3294,23 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         // 이 캐릭터는 주옵션·원충·부옵션 전부, 파티원은 원충과 부옵션을 다시 맞춘다: 서포터가 페보니우스 같은 무기를 들면
         // 다른 파티원이 원충을 덜 써도 되는 이득까지 순위에 들어간다
         if (skip(r)) r.pruned = true;
-        else { const o = await optimizeState(r.st, team, { tag: 'rank', warm: true, full: [i], slopes: base.slopes, freeMains: true, stopped });
+        else if (heavy(r)) { const o = await optimizeState(r.st, team, { tag: 'rank', warm: true, full: [i], slopes: base.slopes, freeMains: true, stopped });
           team.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); }); }
+        // 나머지는 작은 맞춤으로 이 캐릭터만 (2026-12-11, 계산 시간 약 1/3)
+        else { const o = await quickState(r.st, i, { tag: 'rank', slopes: base.slopes, stopped });
+          r.st.members[i].subs = o.subs; r.st.members[i].mains = Object.assign({}, o.mains); }
         r.gcsl = gcslOf(r.st);
         r.team = team.filter(j => j !== i).map(j => ({ j, mains: clone(r.st.members[j].mains), subs: clone(r.st.members[j].subs) }));
         PATCH[r.pid] = Object.assign({}, r.patch, { mains: clone(r.st.members[i].mains), subs: clone(r.st.members[i].subs), subsSrc: 'auto', __team: r.team });
       }
-      const v = await value(r.gcsl);
+      const v = await value(r.gcsl, fewRows || r.cur);
+      if (r.cur) adj = v.dps / v.raw.dps;
       r.res = v;
       // KQM 로테이션이 이 단계에서 쓸 수 없는 행동을 기다리면(높은 돌파 전제 등) 낮은 돌파용으로 고친 로테이션으로도 재 보고 높은 쪽을 쓴다
       if (opts.altRotation && kqmRot && !r.cur && waits(v) >= 2) {
         const st = clone(r.st); st.adaptLow = true;
-        const alt = await value(gcslOf(st)).catch(() => null);
-        if (alt && alt.dps > v.dps) { r.res = alt; r.altRot = true; PATCH[r.pid] = Object.assign({}, PATCH[r.pid], { __adaptLow: true }); }
+        const alt = await value(gcslOf(st), fewRows).catch(() => null);
+        if (alt && alt.dps > v.dps) { r.res = alt; r.gcsl = gcslOf(st); r.altRot = true; PATCH[r.pid] = Object.assign({}, PATCH[r.pid], { __adaptLow: true }); }
       }
       if (refit && !r.pruned) doneV.push(r.res.dps);
     } catch (e) { if (e.message !== 'cancelled') r.err = e.message; }
@@ -3291,7 +3349,16 @@ async function rankRun(i, cands, title, sub, cols, opts) {
     }
   }
   // 한꺼번에 시작하지 않고 몇 개씩 (끝난 줄부터 표에 나오도록)
-  await Promise.all(Array.from({ length: refit ? 4 : todo.length }, async () => { while (todo.length && !stopped()) await full(todo.shift()); }));
+  const inFlight = refit ? Math.max(4, Math.ceil((GCPOOL.state.size || 8) / 2)) : todo.length;
+  if (!fewRows) pending++;   // 아래의 상위 줄 40회까지 끝나야 저장한다
+  await Promise.all(Array.from({ length: inFlight }, async () => { while (todo.length && !stopped()) await full(todo.shift()); }));
+  if (fewRows || stopped()) return;
+  rows.forEach(r => { if (r.res && r.res.raw && !r.res.all) r.res.dps = r.res.raw.dps * adj; });
+  const topRows = rows.filter(r => r.res && !r.res.all).sort((a, c) => c.res.dps - a.res.dps).slice(0, TOP);
+  await Promise.all(topRows.map(async r => { try {
+    Object.assign(r.res, merge(r.res.raw, await GCPOOL.expOne(r.gcsl, N2, 'rank', N1)), { all: true }); soon();
+  } catch (e) {} }));
+  pending--; soon(); maybeSave();
 }
 window.applyPatch = (i, pid) => {
   const p = clone(PATCH[pid] || null); if (!p) return;
