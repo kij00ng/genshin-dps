@@ -1541,6 +1541,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
 
     slopes.er = slopes.er || {};
     full.forEach(i => { delete slopes.er[i]; });   // 순위: 장비가 바뀐 캐릭터는 다시 잰다
+    const hist = [];   // 라운드마다의 배분
+    let near = [];     // 마지막 라운드에서 고른 것과 1% 안쪽으로 비슷했던 배분 (많아야 4개)
     for (let round = 0; round < rounds; round++) {
       // 누군가의 원충·치명이 파티의 에너지를 바꾸는 파티: 바뀐 배분으로 에너지 기록을 다시 만든다
       if (round > 0 && linked && link.some((l, i) => (l.erGive && erOf(x[i]) !== erOf(ignBase[i])) || (l.critE && x.some((m, j) => j !== i && needs[j]) && crOf(x[i]) !== crOf(ignBase[i])))) { old = old || { ign, ignBase }; ignBase = x.map(copy); ign = await run(x, true); }
@@ -1589,6 +1591,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
             }
             add(ms, any.q); if (ok) add(ms, ok.q);
           }
+          // 모래를 원충에서(으로) 바꿀 때: 원소폭발을 조금 놓쳐도 피해 옵션이 나을 수 있어 다른 원충 개수도 시험한다 (푸리나 HP 모래 + 원충 0개)
+          if (!same && round < 3 && (ms.sands === 'er') !== (x[i].mains.sands === 'er')) L.levels.forEach(r => add(ms, r));
           if (!same) { add(ms, er); if (old) add(ms, erLevels(env, old.ign, i, x[i], ms, old.ignBase[i]).need); if (round === 0) continue; }
           else {
             add(ms, er);
@@ -1619,6 +1623,8 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
         if (r.exp >= gains[0].r.exp) { x = y; rec = r; } else { const t = gains[0]; x = withSub(t.i, t.subs, t.mains); rec = t.r; }
       }
       prog((round + 1) / rounds);
+      hist.push(x);
+      near = tries.filter(t => t.r && t.r.exp > rec.exp * 0.99).sort((a, b) => b.r.exp - a.r.exp).slice(0, 4).map(t => withSub(t.i, t.subs, t.mains));
       const on = rec.exp >= before * 1.001;
       // 출발할 때만 오차가 커서(원소폭발이 들쭉날쭉) 두 배로 돌린 것이면, 배분이 자리 잡은 뒤에는 원래 횟수로 (라이덴처럼 느린 파티만)
       if (link.some(l => l.erGive) && iters > ITERS && rec.se < rec.exp * 0.008) { iters = ITERS; rec = await run(x); }
@@ -1651,6 +1657,25 @@ const SIG = {"lohen":"disasterandremorse","vesna":"beyondthechrysalis","mitya":"
       log({ round, exp: rec.exp, tries: [], multi: multi.filter(m => m.r).map(m => [Math.round(m.r.exp), m.y.map((z, j) => j + ':' + JSON.stringify(z.subs)).filter((t, j) => JSON.stringify(m.y[j].subs) !== JSON.stringify(x[j].subs)).join(' ')]) });
       if (!mb || mb.r.exp <= rec.exp * 1.0005) break;
       x = mb.y; rec = mb.r;
+    }
+    /* 같은 시드 8회로 수십 가지를 비교하면 우연히 원소폭발이 안 빠진 배분이 뽑힐 수 있다 (호두·야란·종려·푸리나: 8회 81,422, 300회 79,497).
+       새 시드로 다시 재서 0.4% 넘게 떨어지면, 원충을 조금씩 옮긴 것·비슷했던 배분과 새 시드로 다시 비교한다 */
+    if (env.check && !opt.full) {
+      const CN = 24, val = async ms => { if (opt.stopped && opt.stopped()) throw new Error('cancelled'); calls += 3; return (await env.check(env.gcsl(ms), CN)).exp; };
+      let v = await val(x);
+      log({ check: [rec.exp, v] });
+      for (let k = 0; k < 2 && (k > 0 || v < rec.exp * 0.996); k++) {
+        const ys = [];
+        idxs.forEach(i => { const e = x[i].subs.er || 0, cap = env.caps(x[i]).er;
+          if (!needs[i]) return;
+          [e + 1, e + 2, e - 1].filter(q => q >= 0 && q <= cap).forEach(q => ys.push(withSub(i, allocate(env, rec, critFn(rec, i), i, x[i], x[i].mains, q, slopes[i]).subs))); });
+        if (k === 0) ys.push(...hist.filter(h => h !== x), ...near);
+        const rs = await Promise.all(ys.map(y => val(y).catch(() => 0)));
+        const b = rs.indexOf(Math.max(...rs));
+        if (!(b >= 0 && rs[b] > v * 1.003)) break;
+        x = ys[b]; v = rs[b]; rec = await run(x);
+        log({ check2: v });
+      }
     }
     // 부옵션 원충을 상한까지 넣어도 원소폭발이 빠지는 캐릭터 (페보니우스 자동 배정에 쓴다)
     const capped = idxs.filter(i => { const L = lvl(i, x[i].mains); return L.total - L.top >= 0.5 && ign.energy[i].bursts - rec.energy[i].bursts >= 0.5; });
@@ -2352,11 +2377,13 @@ async function optimizeState(st, idxs, o) {
   o = o || {};
   const ms = clone(st.members);
   // 예전에 맞춰 둔 주옵션이 지정한 목록 밖이면 기본값에서 출발한다
-  if (!o.warm) ms.forEach(m => { if (MAIN_ONLY[m.gc] && m.mainsAuto !== false && !mainList(m).some(x => ['sands', 'goblet', 'circlet'].every(k => x[k] === m.mains[k]))) m.mains = newMember(m.gc).mains; });
+  // 파티 계산의 자동 주옵션은 늘 기본값에서 출발한다: 지난 파티에서 맞춘 주옵션(브라우저에 남음)에서 출발하면 같은 파티도 불러온 순서에 따라 결과가 달랐다
+  if (!o.warm) idxs.forEach(i => { const m = ms[i]; if (m.mainsAuto !== false) m.mains = newMember(m.gc).mains; });
   ms.forEach(m => { m.subs = subsOf(m); });
   const env = { run: (g, n) => GCPOOL.fitRun(g, n || FIT_ITERS, o.tag),
     gcsl: (list, ign) => { const g = gcslOf(Object.assign({}, st, { members: list })); return ign ? ignOf(g, FIT_ITERS) : g; },
-    caps: GC3.liquidCaps, sub: GC3.subVals, main: GC3.mainOf, list: mainList };
+    caps: GC3.liquidCaps, sub: GC3.subVals, main: GC3.mainOf, list: mainList,
+    check: (g, n) => GCPOOL.expOne(g, n, o.tag || 'fit', 40).then(d => ({ exp: d.dps })) };   // 맞춤·순위와 겹치지 않는 시드
   const r = await FIT.fit(env, ms, idxs, { full: o.full, slopes: o.slopes, warm: o.warm, onProgress: o.onProgress, stopped: o.stopped,
     scale: m => SCALE_KEY[CH[m.gc].scale] || 'atk%', lockMains: i => !o.freeMains && ms[i].mainsAuto === false });
   return Object.assign(r, { res: { dps: r.res.exp } });
@@ -3091,7 +3118,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 6;
+const FIT_VER = 7;
 const optSig = st => JSON.stringify([FIT_VER, st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]), rotationOf(st).text, st.duration, st.enemyLv, st.res, st.particles]);
 
 /* ---- 모달 ---- */
