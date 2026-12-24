@@ -587,6 +587,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
    ===================================================================== */
 (function (root) {
   const Q = '#Q#';   // 원소폭발 (대기 포함) 자리표시
+  const J = '#J#';   // 점프 뒤에 붙이는 자리표시: 파티에 바람 캐릭터가 있으면(별 확산 높이 뛰기) 낙하 공격, 없으면 빈칸
   // 서포터 블록: 줄 배열. Q = 대기 후 원소폭발
   const B = {
     // ---- 물 ----
@@ -1041,7 +1042,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // KQM 과반: E → 5타·대시 ×3 → 1타, 원소폭발은 그 뒤. +8.4% / +9.9%
     yoimiya: {"step": ["$ skill, attack:5, dash, attack:5, dash, attack:5, dash, attack;", "if .$.burst.ready { $ burst; }"], "reps": 1},
     // KQM 과반: 2타 → 강공격 → 점프 캔슬. +8.3% / +8.5% (한운 원소폭발 중에는 점프 대신 대시)
-    hutao: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff { $ attack:2, charge, dash; } else { $ attack:2, charge, jump; }"]},
+    //   2026-12-25: 별 확산 소용돌이가 터지면 5초 동안 점프가 높이 뛰기가 되어 평타를 이으면 계산이 오류로 끝났다. 그때는 대시로 바꾸고,
+    //   조건을 본 뒤에 터지는 경우에 대비해 점프 뒤에 낙하 공격을 붙인다(J, 바람 캐릭터가 있는 파티만. 공중이 아니면 엔진이 건너뜀). 3000회 오류 없음.
+    hutao: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:2, charge, dash; } else { $ attack:2, charge, jump" + J + "; }"]},
     // KQM 과반: 원소폭발 → 홀드 E → 3타·대시. +11.6% / +13.3%
     navia: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:3, dash;"]},
     // KQM 과반: E → 1타 → 원소폭발 → 4타 → 홀드 E → 4타. +6.0% / +11.4%
@@ -1081,7 +1084,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // KQM 과반: 2타 → 강공격. +5.3% / +3.0%
     lynette: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:2, charge;"]},
     // KQM 과반: 3타 → 강공격 → 점프 캔슬 (한운 원소폭발 중에는 대시). +10.7% / -1.9% / +0.5% / +3.4%
-    wriothesley: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump; }"]},
+    //   별 확산 때 점프 처리는 호두와 같음 (2026-12-25)
+    wriothesley: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump" + J + "; }"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 메인 딜러 블록: 나머지 캐릭터 (2026-11-29) ----
@@ -1243,7 +1247,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 9},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
-  // ---- 7.3 다니카·아나스타샤 (2026-12-17, 다니카는 2026-12-25에 유튜브 영상으로 다시 잼. 아나스타샤 프레임은 아직 추정) ----
+  // ---- 7.3 다니카·아나스타샤 (2026-12-17, 둘 다 2026-12-25에 유튜브 영상으로 다시 잼) ----
   Object.entries({
     // 다니카 서포터: 번개 닻이 없으면 E로 닻만 꺼내고 넘어간다(이때 원소폭발은 아껴 둠). 닻이 있고 청결이 가득하면 교체 등장만 해서
     //   「호위의 의지」를 쓰고, 청결이 모자라면 E(쿨타임 1초 이하일 때만), 그다음 원소폭발.
@@ -1255,10 +1259,14 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       "step": ["let dk = 0;", "while !.$.anchor && .$.skill.ready == 0 && dk < 40 { wait(6); dk = dk + 1; }",
         "if .$.skill.ready && !.$.anchor { $ skill; }", "if .$.burst.ready && !.$.cleaner { $ attack:2, burst; }", "let t = f();",
         "while .$.anchor && f() - t < 720 {", "  if .$.burst.ready && .$.cleaner && !.$.purge { $ burst; }", "  if .$.purge { $ skill; } else { $ attack; }", "}"], "reps": 1},
-    // 아나스타샤 서포터: 「개선」이 있으면 먼저 → 짧게 E(「자애」의 가호·창백한 별의 왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고, 끝나면 「개선」.
-    // 아나스타샤 메인: 「섬멸」이 있으면 먼저 → 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인 14초) → 창 일반 공격. 필드 12초.
-    anastasya: {"support": ["if .$.triumph { $ skill; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
-      "step": ["if .$.doom { $ skill; }", "if .$.skill.ready && !.$.honor { $ skill[hold=1]; }", "if .$.burst.ready && .$.honor { $ burst; }", "$ attack;"], "field": 12},
+    // 아나스타샤 서포터: 봉인이 풀려 「개선」이 준비됐으면 교체만 해도 나간다 → 짧게 E(「자애」의 가호·창백한 별의 왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고,
+    //   봉인 중에는 건너뛴다. 원소폭발 먼저 -1.4%, 왕관이 남았을 때 E 아끼기 -0.9%, 원소폭발 빼기 -14.8% (8파티 평균)라서 순서는 그대로 둠.
+    // 아나스타샤 메인: 「섬멸」이 있으면 먼저 → 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인) → 창 일반 공격. 필드 12초.
+    //   원소폭발을 쓴 뒤에는 12초가 지나도 봉인이 풀리고 섬멸 3번을 다 쓸 때까지 남는다. 원소폭발이 늦게 준비된 바퀴에서 섬멸을 버리고 봉인된 파티원을 서서 기다리던 것을 고침.
+    //   고를 때 쓴 8파티 +3.7%(최저 -0.5%), 안 쓴 22파티 +0.8%(최저 -0.6%). 영상 콤보(평타3 대시·섬멸 뒤 평타3)는 평균은 비슷하지만 북두·오데트·설탕 파티가 -15%라 넣지 않음.
+    anastasya: {"support": ["if .$.triumph { $ swap; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
+      "step": ["if .$.honor && .$.doom { $ skill; }", "if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
+        "if .$.burst.ready && .$.honor { $ burst, attack; while .$.honor && (.$.sealed || .$.doom) { if .$.doom { $ skill; } $ attack; } }", "$ attack;"], "field": 12},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
@@ -1300,8 +1308,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     return out;
   }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec) {
-    const step = sub(block(k).step || DEF_STEP, k);
+  function driverLines(k, fieldSec, swirl) {
+    const step = sub(block(k).step || DEF_STEP, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
     const reps = block(k).reps;
     if (reps) return [
       `let i = 0;`,
@@ -1330,7 +1338,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       supportLines(team[i].gc, n, team[d].gc).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
-    driverLines(team[d].gc, opt.field).forEach(l => L.push('  ' + l));
+    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc))).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
@@ -1340,6 +1348,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     idx.sort((a, b) => ((block(gcs[a]).order ?? 3) - (block(gcs[b]).order ?? 3)));
     return driverIdx == null ? idx : idx.concat([driverIdx]);
   }
+  const isAnemo = k => typeof DATA3 !== 'undefined' && DATA3.chars.some(c => c.gc === k && c.ele === 'anemo');
   const defaultField = k => block(k).field || 12;
   const hasBlock = (k, role) => !!(role === 'driver' ? block(k).step : block(k).support);
 
