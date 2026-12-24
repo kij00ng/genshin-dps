@@ -1264,13 +1264,14 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
         "if .$.skill.ready && !.$.anchor { $ skill; }", "if .$.burst.ready && !.$.cleaner { $ attack:2, burst; }", "let t = f();",
         "while .$.anchor && f() - t < 660 {", "  if .$.burst.ready && .$.cleaner && !.$.purge { $ burst; }", "  if .$.purge { $ skill; } else { $ attack; }", "}"], "reps": 1},
     // 아나스타샤 서포터: 봉인이 풀려 「개선」이 준비됐으면 교체만 해도 나간다 → 짧게 E(「자애」의 가호·창백한 별의 왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고,
-    //   봉인 중에는 건너뛴다. 원소폭발 먼저 -1.4%, 왕관이 남았을 때 E 아끼기 -0.9%, 원소폭발 빼기 -14.8% (8파티 평균)라서 순서는 그대로 둠.
-    // 아나스타샤 메인: 「섬멸」이 있으면 먼저 → 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인) → 창 일반 공격. 필드 12초.
-    //   원소폭발을 쓴 뒤에는 12초가 지나도 봉인이 풀리고 섬멸 3번을 다 쓸 때까지 남는다. 원소폭발이 늦게 준비된 바퀴에서 섬멸을 버리고 봉인된 파티원을 서서 기다리던 것을 고침.
-    //   고를 때 쓴 8파티 +3.7%(최저 -0.5%), 안 쓴 22파티 +0.8%(최저 -0.6%). 영상 콤보(평타3 대시·섬멸 뒤 평타3)는 평균은 비슷하지만 북두·오데트·설탕 파티가 -15%라 넣지 않음.
+    //   봉인 중에는 건너뛴다. v42(짧은 E → 교체 60프레임)에서 원소폭발 먼저 -2.9%, 원소폭발이 없는 차례에 E 아끼기 -1.1%, 왕관이 남았을 때 E 아끼기 -2.3% (8파티 평균)라서 순서는 그대로 둠.
+    // 아나스타샤 메인: 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인) → 창 일반 공격 → 「섬멸」 2번, 사이마다 평타 3타. 필드 12초.
+    //   원소폭발을 쓴 뒤에는 12초가 지나도 봉인이 풀리고 섬멸 2번을 쓸 때까지 남는다. 동작이 긴 섬멸 3은 시간이 남았을 때만 쓴다 (영상의 숙련자들도 섬멸 2까지만 씀).
+    //   v42에서 섬멸 3번을 잇달아 다 쓰던 블록보다 고를 때 쓴 8파티 +1.9%(최저 -1.4%), 안 쓴 22파티 +1.9%(최저 -3.2%). 섬멸 3을 아예 빼면 +0.4%, 11초는 +0.0%.
     anastasya: {"support": ["if .$.triumph { $ swap; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
-      "step": ["if .$.honor && .$.doom { $ skill; }", "if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
-        "if .$.burst.ready && .$.honor { $ burst, attack; while .$.honor && (.$.sealed || .$.doom) { if .$.doom { $ skill; } $ attack; } }", "$ attack;"], "field": 12},
+      "step": ["if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
+        "if .$.burst.ready && .$.honor { $ burst, attack; let n = 0; while .$.honor && (.$.sealed || (.$.doom && n < 2)) { if .$.doom && n < 2 { $ skill, attack:2; n = n + 1; } $ attack; } }",
+        "if .$.honor && .$.doom { $ skill; }", "$ attack;"], "field": 12},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
