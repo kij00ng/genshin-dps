@@ -1235,20 +1235,23 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   예전 블록(E·Q·평타 12초) 대비 오데트·파루잔·보댜니차 파티 +1.5%. 강공격을 사이사이 끼우는 순서(E·강·E·강·E·Q…)는 -0.4%
     vesna: {"step": ["let vk = 0;", "while .$.skill.ready == 0 && vk < 40 { wait(6); vk = vk + 1; }", "if .$.skill.ready { $ skill; }",
       "while .$.lv3_left > 0 { if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }"], "reps": 1},
-    // 미탸: 꾹 E(과부하 융합로) → 비콘이 있으면 특수 강공격, 없으면 원소폭발(비콘 3), 그것도 없으면 평타. 필드 8초.
+    // 미탸: 꾹 E(과부하 융합로) → 비콘이 있으면 특수 강공격, 없으면 원소폭발(비콘 3), 그것도 없으면 평타. 필드 9초.
     //   파티 칸 순서에 기대는 사이클(첫 서포터 뒤에 E를 짧게 눌러 두고 6초 안에 돌아와 바꾸기, 14.8만)은 쓰지 않는다(사용자 지정).
     //   예전 블록(원소폭발 → 꾹 E → 강공격, 12초) 대비 오데트·발레리·설탕 파티 +14.6% (11.7만 → 13.4만, 같은 엔진 v28)
+    //   2026-12-25: 필드 8초 → 9초. 고를 때 쓴 12파티 +1.9%, 안 쓴 10파티 +4.8% (오데트·발레리·설탕은 -4.0%, 10초는 -9.0%)
     mitya: {"step": ["if .$.skill.ready { $ skill[hold=1]; }",
-      "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 8},
+      "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 9},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 7.3 다니카·아나스타샤 (2026-12-17, 다니카는 2026-12-25에 유튜브 영상으로 다시 잼. 아나스타샤 프레임은 아직 추정) ----
   Object.entries({
-    // 다니카 서포터: 번개 닻이 없으면 E로 닻만 꺼내고 넘어간다(이때 원소폭발은 아껴 둠). 닻이 있으면 교체 등장 때 「호위의 의지」가 저절로 나가므로 E → 원소폭발.
-    //   예전 블록(닻이 없으면 E → 바로 원소폭발) 대비 메인 딜러 19파티 평균 +15% (미탸 메인만 낮아짐, 같은 엔진 v39)
+    // 다니카 서포터: 번개 닻이 없으면 E로 닻만 꺼내고 넘어간다(이때 원소폭발은 아껴 둠). 닻이 있고 청결이 가득하면 교체 등장만 해서
+    //   「호위의 의지」를 쓰고, 청결이 모자라면 E(쿨타임 1초 이하일 때만), 그다음 원소폭발.
+    //   밖에서 청결이 가득하면 .skill.ready가 「소탕의 의지」 때문에 참이 되는데, 교체하는 순간 호위의 의지가 청결을 써서
+    //   E 쿨타임이 끝날 때까지 최대 5초를 서 있었다. 그래서 청결과 .skill.cd로 판단한다. 바로 전 블록 대비 고를 때 쓴 12파티 +3.4%, 안 쓴 13파티 +4.4%
     // 다니카 메인: E → 평타 2회 → 원소폭발 → 청결이 가득하면 「소탕의 의지」, 아니면 평타. 소탕 5번으로 닻이 부서지거나 12초가 지나면 끝.
     //   첫 소탕 전에 원소폭발을 쓰면 형태에 들어갈 때 청결이 다시 가득 차서 소탕이 연달아 나간다(유튜브 aLBahz6OIGo). 예전 블록 대비 16파티 평균 +8%
-    danica: {"support": ["if .$.anchor {", "if .$.skill.ready { $ skill; }", Q, "} else if .$.skill.ready { $ skill; }"], "order": 2,
+    danica: {"support": ["if .$.anchor {", "if .$.will >= 100 { $ swap; } else if .$.skill.cd <= 60 { $ skill; }", Q, "} else if .$.skill.ready { $ skill; }"], "order": 2,
       "step": ["let dk = 0;", "while !.$.anchor && .$.skill.ready == 0 && dk < 40 { wait(6); dk = dk + 1; }",
         "if .$.skill.ready && !.$.anchor { $ skill; }", "if .$.burst.ready && !.$.cleaner { $ attack:2, burst; }", "let t = f();",
         "while .$.anchor && f() - t < 720 {", "  if .$.burst.ready && .$.cleaner && !.$.purge { $ burst; }", "  if .$.purge { $ skill; } else { $ attack; }", "}"], "reps": 1},
