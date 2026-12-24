@@ -1242,14 +1242,14 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 8},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
-  // ---- 7.3 다니카·아나스타샤 (2026-12-17, 추정값: 프레임·의지 수치 등은 영상 전) ----
+  // ---- 7.3 다니카·아나스타샤 (2026-12-17, 추정값: 프레임·청결 수치 등은 영상 전) ----
   Object.entries({
-    // 다니카 서포터: 닻이 없을 때만 E(닻 소환, 다시 써도 시간이 늘지 않음) → 원소폭발. 의지가 가득하면 교체 등장 때 「보호의 의지」가 저절로 나간다.
-    // 다니카 메인: 닻 소환 → 원소폭발 → 의지가 가득하면 「정화의 의지」, 아니면 닻 일반 공격. 필드 10초.
+    // 다니카 서포터: 번개 닻이 없을 때만 E(번개 닻 소환, 다시 써도 시간이 늘지 않음) → 원소폭발. 청결이 가득하면 교체 등장 때 「호위의 의지」가 저절로 나간다.
+    // 다니카 메인: 번개 닻 소환 → 원소폭발 → 청결이 가득하면 「소탕의 의지」, 아니면 번개 닻 일반 공격. 필드 10초.
     danica: {"support": ["if .$.skill.ready && !.$.anchor { $ skill; }", Q], "order": 2,
       "step": ["if .$.skill.ready && !.$.anchor { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.purge { $ skill; } else { $ attack; }"], "field": 10},
-    // 아나스타샤 서포터: 「개선」이 있으면 먼저 → 짧게 E(사랑의 축복·왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고, 끝나면 「개선」.
-    // 아나스타샤 메인: 「파멸」이 있으면 먼저 → 꾹 E(명예의 축복, 창 일반 공격) → 원소폭발(다른 파티원 봉인 14초) → 창 일반 공격. 필드 12초.
+    // 아나스타샤 서포터: 「개선」이 있으면 먼저 → 짧게 E(「자애」의 가호·창백한 별의 왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고, 끝나면 「개선」.
+    // 아나스타샤 메인: 「섬멸」이 있으면 먼저 → 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인 14초) → 창 일반 공격. 필드 12초.
     anastasya: {"support": ["if .$.triumph { $ skill; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
       "step": ["if .$.doom { $ skill; }", "if .$.skill.ready && !.$.honor { $ skill[hold=1]; }", "if .$.burst.ready && .$.honor { $ burst; }", "$ attack;"], "field": 12},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
@@ -2176,6 +2176,14 @@ function defaultState() {
   return s;
 }
 let state = defaultState();
+/* 계산 조건 숫자 칸의 범위 [최소, 최대, 기본값]. 비우거나 숫자가 아니면 바꾸지 않고, 범위를 벗어나면 가장 가까운 값으로 */
+const CFG_RANGE = { enemyLv: [1, 110, 100], baseResPct: [-100, 90, 10], duration: [20, 300, 90], iters: [20, 1000, 100] };
+const cfgVal = (k, v) => { const n = v === '' || v == null ? NaN : Math.round(+v), [lo, hi] = CFG_RANGE[k];
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
+function saneCfg(st) {
+  ['enemyLv', 'duration', 'iters'].forEach(k => { st[k] = cfgVal(k, st[k]) ?? CFG_RANGE[k][2]; });
+  st.res = (cfgVal('baseResPct', typeof st.res === 'number' ? st.res * 100 : null) ?? CFG_RANGE.baseResPct[2]) / 100;
+}
 /* 저장된 상태 불러오기: 데이터가 바뀌어 없어진 무기·세트는 기본값으로 */
 function sane(m) {
   const c = CH[m && m.gc]; if (!c) return null;
@@ -2187,7 +2195,8 @@ function sane(m) {
   m.talents = { na: 10, skill: 10, burst: 10 };   // 특성은 모두 10으로 가정 (선택 칸 없음)
   if (!(m.cons >= 0 && m.cons <= 6)) m.cons = 0;
   // 예전 버전의 'gcsim 최적화'(opt)는 최적화 버튼이 없어져 다시 돌릴 방법이 없다 → 자동 최적화로 바꿔 장비가 바뀌면 다시 맞춘다
-  if (!m.subsSrc || m.subsSrc === 'opt') m.subsSrc = m.subs ? 'auto' : 'default';
+  // 'KQM 장비 불러오기'(kqm)로 넣은 부옵션도 그 기능을 없앴으므로 자동 최적화로 (2026-12-25)
+  if (!m.subsSrc || m.subsSrc === 'opt' || m.subsSrc === 'kqm') m.subsSrc = m.subs ? 'auto' : 'default';
   if (m.mainsAuto == null) m.mainsAuto = true;
   if (m.subsSrc === 'default') m.subs = null;
   return m;
@@ -2204,6 +2213,7 @@ try {
     state.driver = 0;
   }
 } catch (e) {}
+saneCfg(state);
 // 자동 최적화는 항상 켠다 (계산 조건에서 끄는 칸을 없앴다, 2026-12-04). 예전에 꺼 두고 저장한 값도 다시 켠다
 state.autoER = true;
 // "다듬은 프리셋" 로테이션은 없앴다(2026-12-04). 그 방식을 골라 저장했으면 자동 선택으로
@@ -2358,7 +2368,13 @@ function gcslOf(st) {
 const clone = o => JSON.parse(JSON.stringify(o));
 // gcsim 오류의 줄 번호(lnN:M)는 캐릭터·옵션 설정을 포함한 전체 기준이다. 직접 편집한 로테이션이면 로테이션 몇 번째 줄인지로 바꿔 보여 준다
 function errWhere(err, gcsl, rot) {
-  const m = String(err).match(/ln(\d+):(\d+)/);
+  let m = String(err).match(/ln(\d+):(\d+)/);
+  // 실행 중 오류는 줄을 나누지 않고 "ln1:처음부터의 바이트 수"로 나온다 → 줄과 글자로 바꾼다
+  if (m && m[1] === '1' && gcsl && +m[2] > gcsl.split('\n')[0].length) {
+    const head = new TextDecoder().decode(new TextEncoder().encode(gcsl).slice(0, +m[2] - 1)).split('\n');
+    const at = `ln${head.length}:${head[head.length - 1].length + 1}`;
+    err = String(err).replace(m[0], at); m = at.match(/ln(\d+):(\d+)/);
+  }
   if (!m || !rot || rot.kind !== 'custom' || !gcsl) return err;
   const at = gcsl.indexOf(rot.text.trim().split(/\r?\n/)[0]);
   if (at < 0) return err;
@@ -2529,7 +2545,9 @@ function render() {
   if (fitting) autoFit();
   const gcsl = gcslOf(state);
   let res = fitting || gated ? null : GCPOOL.cached(gcsl), err = null;
-  if (!gated && !fitting && !res && GCPOOL.state.status !== 'error') {
+  // 이 설정이 이미 오류로 끝났으면 다시 돌리지 않는다 (다시 그릴 때마다 새로 시작해 끝없이 반복되던 문제, 2026-12-25)
+  const failed = last.gcsl === gcsl && last.err;
+  if (!gated && !fitting && !res && !failed && GCPOOL.state.status !== 'error') {
     // 설정이 바뀌었으면 아직 시작 안 한 이전 계산은 버린다
     if (last.gcsl && last.gcsl !== gcsl) GCPOOL.cancelQueued('main');
     GCPOOL.run(gcsl, state.iters).then(() => { if (last.gcsl === gcsl) rerender(); },
@@ -2632,10 +2650,10 @@ function render() {
   // 계산 조건
   const iCfg = h.length;
   h += `<section><h2>계산 조건</h2><div class="panel cfg">
-    ${num('적 레벨', 'enemyLv', 1, 110, 1, '')}
-    ${num('적 기본 내성', 'baseResPct', -100, 90, 5, '%')}
-    ${num('시뮬레이션 시간', 'duration', 20, 300, 1, '초')}
-    ${num('반복 횟수', 'iters', 20, 1000, 10, '회')}
+    ${num('적 레벨', 'enemyLv', 1, '')}
+    ${num('적 기본 내성', 'baseResPct', 5, '%')}
+    ${num('시뮬레이션 시간', 'duration', 1, '초')}
+    ${num('반복 횟수', 'iters', 10, '회')}
     <div class="note" style="margin-top:12px"><b>고정 조건</b><br>
       · 캐릭터와 무기는 90레벨, 특성은 모두 10레벨입니다.<br>
       · 적은 1명이고 쓰러지지 않습니다.<br>
@@ -2695,9 +2713,7 @@ function kqmInfo(k) {
         return p.length ? `${CH[b.gc].ko} ${p.join(' ')}` : null; }).filter(Boolean);
       return diff.length ? `<br>올린 사람과 다른 점: <b>${esc(diff.join(' · '))}</b>. 로테이션이 올린 사람의 설정에 맞춰져 있어 지금 설정에서는 DPS가 낮게 나올 수 있습니다.` : ''; })()}
     ${/favonius-cd|sacrificial-cd/.test(k.rot) && state.members.some(m => !/^(favonius|sacrificial)/.test(m.weapon)) ? '<br><span style="color:var(--tx3)">로테이션 중 페보니우스·제례 무기 효과를 기다리는 부분은 그 무기를 든 캐릭터에게만 적용합니다.</span>' : ''}
-    ${k.desc ? `<br><span style="color:var(--tx3)">올린 사람의 설명(원문): ${esc(k.desc)}</span>` : ''}
-    <br><button class="mini-btn" style="margin-top:5px" onclick="applyKqmBuild()">이 설정의 장비 그대로 불러오기</button>
-    <span style="font-size:11px;color:var(--tx3)">무기, 성유물 세트, 주옵션·부옵션(KQM 표준 배분), 운명의 자리, 특성 레벨을 올린 사람의 것으로 바꿉니다.</span></div>`;
+    ${k.desc ? `<br><span style="color:var(--tx3)">올린 사람의 설명(원문): ${esc(k.desc)}</span>` : ''}</div>`;
 }
 /* 이 파티의 KQM 설정이 없을 때: 3명이 같은 파티 중 많이 올라온 것 */
 function similarTeams() {
@@ -2719,23 +2735,6 @@ function similarTeams() {
   }).join('')}</div>`;
 }
 window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
-window.applyKqmBuild = () => {
-  const k = rotationOf(state).kq || kqmFor(state); if (!k) return;
-  for (const b of k.builds) {
-    const m = state.members.find(x => x.gc === b.gc); if (!m) continue;
-    const c = CH[b.gc];
-    if (b.weapon && WP[b.weapon] && WP[b.weapon].type === c.weapon) { m.weapon = b.weapon; m.weaponSet = true; if (b.refine) m.refine = b.refine; }
-    const sets = (b.sets || []).filter(([g]) => ST[g]);
-    const four = sets.find(([, n]) => n >= 4);
-    if (four) m.sets = [four[0]];
-    else if (sets.length >= 2) m.sets = [sets[0][0], sets[1][0]];
-    if (b.cons != null) m.cons = b.cons;
-    // 특성은 모두 10으로 가정하므로 KQM 설정의 특성 레벨은 가져오지 않는다
-    if (b.mains && SANDS.includes(b.mains.sands) && CIRCLET.includes(b.mains.circlet) && /%$|^em$/.test(b.mains.goblet || '') && b.mains.goblet !== 'heal%') m.mains = Object.assign({}, b.mains);
-    if (b.subs) { m.subs = Object.assign({}, b.subs); m.subsSrc = 'kqm'; } else { m.subs = null; m.subsSrc = 'default'; }
-  }
-  approveCalc(); render();
-};
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--hydro);color:var(--hydro)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
@@ -2751,10 +2750,11 @@ function rxKo(k) {
   const [a, b] = k.split('-');
   return (b && E[b] ? E[b] + ' 원소 ' : '') + (R[a] || a);
 }
-function num(label, k, min, max, step, unit, hint) {
+function num(label, k, step, unit, hint) {
+  const [min, max] = CFG_RANGE[k];
   const v = k === 'baseResPct' ? Math.round(state.res * 100) : state[k];
   return `<div class="row"><label>${label}</label><input type="number" min="${min}" max="${max}" step="${step}" value="${v}"
-    onchange="setCfg('${k}',+this.value)"> <span class="unit">${unit}</span></div>${hint ? `<div class="hint">${hint}</div>` : ''}`;
+    onchange="setCfg('${k}',this.value)"> <span class="unit">${unit}</span></div>${hint ? `<div class="hint">${hint}</div>` : ''}`;
 }
 
 function charOptions(cur) {
@@ -2864,7 +2864,7 @@ function memberCard(m, i, res, asm) {
       <span>원소 충전 효율<b>${v('er', pc)}</b></span><span>${c.ele ? ELE[c.ele][0] + ' 피해' : '피해'}<b>${v('ele', pc)}</b></span>
     </div>`; })()}
     <div class="foot2">
-      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' || m.subsSrc === 'kqm' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : m.subsSrc === 'kqm' ? 'KQM 설정' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
+      <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
         ${(() => { // 유효옵션 개수: 유동 굴림을 넣은 옵션마다 (고정 2 + 유동) — 처음 붙은 줄과 강화 굴림을 합친 수
           const eff = Object.entries(subs).filter(([, n]) => n > 0).map(([k, n]) => [k, n + 2]);
           const tot = eff.reduce((s, [, n]) => s + n, 0);
@@ -2933,7 +2933,7 @@ window.setSetMode = (i, v) => { const m = state.members[i]; m.sets = v === '4' ?
 window.setSet = (i, j, v) => { state.members[i].sets[j] = v; render(); };
 // 메인 딜러 필드 시간: 그 캐릭터 블록의 기본값 (예: 로엔 13초, 소 15초, 호두 9초). 직접 정하는 칸은 없앴다 (예전에 저장된 값도 쓰지 않음)
 const fieldOf = st => ROT.defaultField(st.members[st.driver] ? st.members[st.driver].gc : '');
-window.setCfg = (k, v) => { if (k === 'baseResPct') state.res = v / 100; else state[k] = v; render(); };
+window.setCfg = (k, v) => { const n = cfgVal(k, v); if (n != null) { if (k === 'baseResPct') state.res = n / 100; else state[k] = n; } render(); };
 /* LLM에게 줄 gcsim 문법 설명 (2026-12-04 사용자 요청: 직접 편집 아래에 복사해 쓸 수 있게).
    문법 요약 + 지금 파티의 gcsim 이름 + 캐릭터별 동작 예시를 한 덩어리 글로 만든다. 사이트에서 LLM을 부르지 않음 */
 function llmGuide() {
@@ -3039,8 +3039,10 @@ function recordHist(res, rot, gcsl) {
 window.loadHist = i => {
   const e = HIST[i]; if (!e) return;
   const sn = clone(e.snap || {}), ms = (sn.members || []).map(m => sane(m));
+  if (sn.driver > 0 && ms[sn.driver]) ms.unshift(ms.splice(sn.driver, 1)[0]);   // 메인 딜러가 1번 칸이 아닌 채로 계산된 기록 (2026-12-25 전)
   if (ms.length !== 4 || !ms.every(Boolean)) { alert('이 기록은 지금 사이트에서 불러올 수 없습니다(없어진 캐릭터나 무기가 있습니다).'); return; }
   Object.assign(state, sn, { members: ms, driver: 0, adaptLow: false });
+  saneCfg(state);
   if (e.custom) { if (!state.customs) state.customs = {}; state.customs[teamKey(state)] = e.custom; state.rotCustom = e.custom; }
   approveCalc();
   if (location.hash) location.hash = ''; else { render(); window.scrollTo(0, 0); }
@@ -3141,12 +3143,6 @@ window.erSands = () => {
   render();
 };
 window.setAutoER = (on) => { state.autoER = on; state.members.forEach(m => { if (isAuto(m)) { m.subs = null; m.subsSrc = 'default'; } }); state.autoSig = null; render(); };
-window.moveSlot = (i, d) => {
-  const j = i + d; if (j < 0 || j > 3) return;
-  const a = state.members; [a[i], a[j]] = [a[j], a[i]];
-  if (state.driver === i) state.driver = j; else if (state.driver === j) state.driver = i;
-  render();
-};
 function resetSubsIfCapped(i) {
   const m = state.members[i]; if (!m.subs) return;
   const caps = GC3.liquidCaps(m);
