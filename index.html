@@ -1272,6 +1272,37 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       "step": ["if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
         "if .$.burst.ready && .$.honor { $ burst, attack; let n = 0; while .$.honor && (.$.sealed || (.$.doom && n < 2)) { if .$.doom && n < 2 { $ skill, attack:2; n = n + 1; } $ attack; } }",
         "if .$.honor && .$.doom { $ skill; }", "$ attack;"], "field": 12},
+    // ---- 메인 딜러 6명 다시 짜기 (2026-12-25, 엔진 v42) ----
+    //   자동 블록이 같은 파티·장비의 KQM 로테이션보다 많이 낮던 순서(work/block-test/kqm-gap.mjs)로 골랐다. 파티 목록 six-teams.json, 후보 six.mjs.
+    //   고르기 = KQM에서 많이 쓰인 10파티, 확인 = 고를 때 안 쓴 KQM 14파티 + KQM에 없는 무작위 10파티. 숫자는 전 블록 대비 평균(최저).
+    // 날라니: E → 걸어서 파도 추진력 3을 채우고 물기 3번 → 밤혼을 바로 끝냄(E 쿨타임은 밤혼이 끝날 때부터) → 원소폭발(밤혼 발산 중첩이 쌓인 뒤) → 교체.
+    //   전에는 추진력을 안 쌓고 물었다. 고르기 +67%(+11%), 확인 +60%(+13%). 물기 2번 +54%, 밤혼이 끝날 때까지 +58%, E 두 번 +16%, 원소폭발 먼저 +48%.
+    mualani: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let b = 0;",
+      "while .$.nightsoul.state && b < 3 { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }",
+      "if .$.nightsoul.state { $ skill; }", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 키니치: E → 밤혼 20마다 꾹 E(발사가 18프레임 빠름), 그 사이 평타. 밤혼이 끝날 때까지 남고 원소폭발은 마지막에. E가 없을 때 쓰던 필드 10초를 없앰.
+    //   고르기 +36%(+14%), 확인 +41%(+14%). 짧은 E +28%, 원소폭발 먼저 +33%, 밤혼 중 원소폭발 +31%, 사각 쪽으로 도는 평타는 차이 없음.
+    kinich: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;",
+      "while .$.nightsoul.state { if .$.nightsoul.points >= 20 { $ skill[hold=1]; } else { $ attack; } }", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 아를레키노: 나갈 때 E를 걸고(혈채 문양은 5초 뒤 강해짐) 서포터를 돌린 뒤, 돌아와서 강공격으로 거둠 → 생명의 계약이 30% 밑으로 떨어질 때까지 평타3 대시·평타4 대시 → E → 교체.
+    //   고르기 +23%(+6%), 확인 +24%(+3%). 돌아와서 E부터 쓰고 이어 치면 -3%, 평타2 대시 +5%, 필드 10초 고정 +15%, 원소폭발 섞기는 차이 없음.
+    //   2돌파부터는 문양이 걸리자마자 강해지므로(directive 2) 나가지 않고 바로 거둬서 한 번 더 친다. 2돌 +3%, 6돌 +6%(이게 없으면 2돌 0%, 6돌 -2%). 0~1돌에서는 걸리지 않는 줄.
+    arlecchino: {"step": ["while .tags.t0.directive == 1 { $ attack; }", "if .tags.t0.directive { $ charge; }",
+      "while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; }", "while .$.skill.cd > 0 && .$.skill.cd < 120 { $ attack; }", "if .$.skill.ready { $ skill; }",
+      "if .tags.t0.directive == 2 { $ charge; while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; } }"], "reps": 1},
+    // 호두: E(피안접무)부터 시작해 평타3 강공격 점프, 끝나기 직전(8.2초)에 원소폭발. 전에는 피안접무가 끝난 뒤에도 9초를 채우느라 스태미나를 기다리며 서 있었다.
+    //   한운 원소폭발 중에는 평타1 강공격 점프 낙하 공격(KQM 한운 파티와 같음). 고르기 +24%(+12%), 확인 +28%(+4%). 평타2 +17%, 원소폭발 없이 +19%, 원소폭발 먼저 +4%.
+    //   별 확산으로 떠 있을 때의 대시·낙하(J)는 그대로 둠.
+    hutao: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let t = f();",
+      "while f() - t < 490 { if .$.status.xianyun-airborne-buff { $ attack, charge, jump, low_plunge; } else if .status.ssw-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump" + J + "; } }",
+      "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 느비예트: 원소폭발 → E → 근원의 물방울이 남아 있는 동안만 강공격(물방울이 없으면 준비가 3.5초 길다) → 나갈 때 E가 돌아와 있으면 다시 써 둠. 필드 12초를 없앰.
+    //   고르기 +16%(+2%), 확인 +17%(-5%). 강공격 3번 고정 -7%, 2번 +4%, E를 끝에만 +4%, 7초 +6%.
+    neuvillette: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ charge;", "while .$.droplets >= 1 { $ charge; }", "if .$.skill.ready { $ skill; }"], "reps": 1},
+    // 이토: 원소폭발이 있으면 KQM 순서(평타1, 원소폭발, 평타1, E, 평타2, 강공격5, 평타4, 강공격5, E 강공격), 없으면 E·평타2·강공격1만 하고 바로 교체.
+    //   원소폭발이 3초 안에 돌아오면 평타로 기다린다. 고르기 +27%(+14%), 확인 +24%(+7%). 원소폭발이 없을 때 평타4 강공격5는 +18%, 필드 12초에 순서만 바꾸면 +2%.
+    aratakiitto: {"step": ["let w = 0;", "while !.$.burst.ready && .$.burst.cd < 180 && .$.energy > 60 && w < 4 { $ attack; w = w + 1; }",
+      "if .$.burst.ready { $ attack, burst[prestack=1], attack; if .$.skill.ready { $ skill; } $ attack:2, charge:5, attack:4, charge:5; if .$.skill.ready { $ skill, charge; } } else { if .$.skill.ready { $ skill; } $ attack:2, charge; }"], "reps": 1},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
