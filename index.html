@@ -1303,6 +1303,25 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   원소폭발이 3초 안에 돌아오면 평타로 기다린다. 고르기 +27%(+14%), 확인 +24%(+7%). 원소폭발이 없을 때 평타4 강공격5는 +18%, 필드 12초에 순서만 바꾸면 +2%.
     aratakiitto: {"step": ["let w = 0;", "while !.$.burst.ready && .$.burst.cd < 180 && .$.energy > 60 && w < 4 { $ attack; w = w + 1; }",
       "if .$.burst.ready { $ attack, burst[prestack=1], attack; if .$.skill.ready { $ skill; } $ attack:2, charge:5, attack:4, charge:5; if .$.skill.ready { $ skill, charge; } } else { if .$.skill.ready { $ skill; } $ attack:2, charge; }"], "reps": 1},
+    // ---- 서포터 블록 다시 비교 (2026-12-25, 엔진 v42) ----
+    //   KQM에서 45파티 이상 서포터로 쓰인 62명을 KQM의 많이 쓰는 묶음(sup-patterns.mjs)과 순서·동작 바꾸기로 훑고(sup-scan.mjs, 메인이 다른 8파티씩),
+    //   +2%가 넘은 후보만 안 쓴 KQM 16파티 + KQM에 없는 무작위 12파티로 확인했다. 평균 +1.5% 이상, 오른 파티가 내린 파티의 두 배쯤, 최저 -10% 안쪽인 것만 넣음.
+    //   원소폭발을 쓸지는 그대로 두었다. 숫자는 안 쓴 파티 평균(최저).
+    //   넣지 않음: 야란 원소폭발 먼저(+1.8%, 오름 27/내림 17), 모나 강공격 → 평타(+1.8%, 최저 -10.5% 날라니·마비카·모나), 행추 평타 먼저(+1.6%, 무작위 -0.9%), 리사(새 파티 -0.4%), 닐루 E 4번(절반이 내림).
+    // 콜롬비나: 원소폭발 동안 E가 돌아오면 한 번 더. +2.5%(-0.5%)
+    columbina: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill, attack; }"]},
+    // 라이덴: 원소폭발을 쓰고 바로 나가던 것을 평타 4타까지 치고 나감(에너지 회복 포함). +5.7%(-7.8%). 8타 +7%(-14%).
+    raidenshogun: {"support": ["if .$.skill.ready { $ skill; }", Q + "attack:4"]},
+    // 백출: E 평타 → 원소폭발. +1.7%(-8.3%)
+    baizhu: {"support": ["if .$.skill.ready { $ skill, attack; }", Q]},
+    // 디오나: 짧은 E → 꾹 E 평타, 원소폭발은 그 뒤. +2.4%(-9.5%)
+    diona: {"support": ["if .$.skill.ready { $ skill[hold=1], attack; }", Q]},
+    // 샤를로트: 짧은 E → 꾹 E. +7.0%(-9.0%)
+    charlotte: {"support": ["if .$.skill.ready { $ skill[hold=1], attack; }"]},
+    // 나히다: 원소폭발 먼저 → E 평타 → 원소폭발(강공격 뺌). 안 쓴 48파티 +2.6%(최저 -2.8%)
+    nahida: {"support": ["if .$.skill.ready { $ skill, attack; }", Q]},
+    // 클로린드(서브 딜러): E만 쓰고 바로 나가던 것을 KQM 순서(E 2번, 평타3, E, 평타1)까지 침. 무작위 12파티 +11%(-9.5%). 밤 순찰이 끝날 때까지는 +17%지만 최저 -14%.
+    clorinde: {"support": ["if .$.skill.ready { $ skill:2, attack:3, skill, attack; }", Q]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
