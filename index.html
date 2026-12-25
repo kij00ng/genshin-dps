@@ -1394,9 +1394,46 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     }
     return out;
   }
+  // ---- 한운 파티의 낙하 공격 (2026-12-25, 엔진 v44) ----
+  //   KQM 한운 파티의 메인은 한운 원소폭발의 낙하 공격 버프(16초, 8번)가 있는 동안 점프해서 낙하 공격으로 친다. 블록에는 없어서 이런 파티가 KQM의 41~61%였다.
+  //   한운이 파티에 있을 때만 메인 딜러 블록에 끼워 넣는다. 한운이 없는 파티의 로테이션은 그대로. 충돌 피해는 KQM처럼 절반만 맞는다고 본다.
+  //   wrap: 필드 시간 동안 원소전투 스킬·원소폭발은 그대로 쓰고, 버프가 있으면 일반 공격 대신 낙하 공격. 버프가 남아 있으면 13초까지 더 친다.
+  //   first: 들어왔을 때 버프가 있으면 원소폭발 → 버프가 끝날 때까지(13초) E와 낙하만. 없으면 원래 블록.  then: first를 8초까지만 하고 원래 블록을 이어 감.
+  //   숫자: 전 블록 대비 고르기 6파티 / 안 쓴 한운 파티 6~14개 평균(최저). 새 파티 140개 +27%, 2돌·6돌 70개 +39%. KQM 한운 파티 69개에서 KQM의 69% → 87%. 비교 도구 work/block-test/xy-scan.mjs.
+  //   블록 안에서 직접 처리하는 캐릭터: 호두, 바레사, 케이아, 다이루크, 프레미네, 유라, 야에 미코, 소. 넣지 않음: 아를레키노(-27%), 라이덴(+4%, 최저 -11%), 카베(평균 +19%지만 행추 개화 파티는 -5~-25%), 가명(차이 없음), 엔진에 낙하 공격이 없는 캐릭터.
+  const XYM = {
+    // 높은 낙하 → 평타 1번: emilie +38/+33(+2), klee +27/+32(+15), xilonen +43/+25(-1), chongyun +32/+42(+9), qiqi +46/+47(-4), xiangling +26/+24(-3)
+    //   candace +18/+24(-9), cyno +20/+25(+11), charlotte +35/+42(+5), yanfei +28/+32(+7), bennett +18/+26(+2)
+    //   shikanoinheizou +52/+32(+6), lanyan +18/+22(+9), noelle +44/+50(+25), travelerpyro +24/+32(+16), escoffier +21/+18(-9), albedo +27/+27(+9)
+    //   xinyan +49/+42(+20), furina +20/+28(+6)
+    emilie: ['wrap', 'high', 'attack'], klee: ['wrap', 'high', 'attack'], xilonen: ['wrap', 'high', 'attack'], chongyun: ['wrap', 'high', 'attack'], qiqi: ['wrap', 'high', 'attack'], xiangling: ['wrap', 'high', 'attack'], candace: ['wrap', 'high', 'attack'], cyno: ['wrap', 'high', 'attack'], charlotte: ['wrap', 'high', 'attack'], yanfei: ['wrap', 'high', 'attack'], bennett: ['wrap', 'high', 'attack'], shikanoinheizou: ['wrap', 'high', 'attack'], lanyan: ['wrap', 'high', 'attack'], noelle: ['wrap', 'high', 'attack'], travelerpyro: ['wrap', 'high', 'attack'], escoffier: ['wrap', 'high', 'attack'], albedo: ['wrap', 'high', 'attack'], xinyan: ['wrap', 'high', 'attack'], furina: ['wrap', 'high', 'attack'],
+    // 낮은 낙하 → 평타 1번: sucrose +13/+18(-1), lisa +17/+25(+11), kamisatoayaka +8/+10(+3), barbara +21/+23(+6), dori +26/+28(+11)
+    sucrose: ['wrap', 'low', 'attack'], lisa: ['wrap', 'low', 'attack'], kamisatoayaka: ['wrap', 'low', 'attack'], barbara: ['wrap', 'low', 'attack'], dori: ['wrap', 'low', 'attack'],
+    // 높은 낙하 → 대시: travelercryo +45/+49(+15), keqing +17/+23(+4), razor +17/+22(+9), lynette +38/+30(-2)
+    travelercryo: ['wrap', 'high', 'dash'], keqing: ['wrap', 'high', 'dash'], razor: ['wrap', 'high', 'dash'], lynette: ['wrap', 'high', 'dash'],
+    // 낮은 낙하 → 대시: mavuika +15/+13(-1) — 2돌·6돌은 -3%·-4%
+    mavuika: ['wrap', 'low', 'dash'],
+    // 원소폭발을 먼저 쓰고 낙하만 이어 침: rosaria +27/+37(+16), aratakiitto +18/+28(+5)
+    rosaria: ['first', 'high', 'attack'], aratakiitto: ['first', 'high', 'attack'],
+    // 원소폭발을 먼저 쓰고 낙하만 이어 침, 대시: dehya +38/+29(-5), navia +22/+16(+1)
+    dehya: ['first', 'high', 'dash'], navia: ['first', 'high', 'dash'],
+    // 같음, E는 안 씀(E 상태에서는 낙하 대신 일반 공격이 강함): wriothesley +23/+19(+4)
+    wriothesley: ['first', 'low', 'dash', 0],
+    // 원소폭발 → 8초까지 낙하 → 원래 블록을 6초 줄여서: alhaitham +22/+21(+4)
+    alhaitham: ['then', 'low', 'dash'],
+  };
+  function xyLines(k, step, sec) {
+    const [mode, high, after, e = 1] = XYM[k], loop = (n, lines, more) => [`while f() - t < ${n}${more ? ` || (${XY} && f() - t < 780)` : ''} {`, ...lines.map(l => '  ' + l), '}'];
+    const hit = [`$ jump;`, `if .airborne { $ ${high}_plunge[collision=rand()>0.5]; }`, `if ${XY} { $ ${after}; }`], n = Math.round(sec * 60), orig = m => block(k).reps ? step : ['let t = f();', ...loop(m, step)];
+    if (mode === 'wrap') { const eq = l => /^if \.\$\.(burst|skill)\.ready/.test(l); return ['let t = f();', ...loop(n, [...step.filter(eq), `if ${XY} {`, ...hit.map(l => '  ' + l), '} else {', ...step.filter(l => !eq(l)).map(l => '  ' + l), '}'], true)]; }
+    const plunge = m => ['  if .$.burst.ready { $ burst; }', '  let x = f();', `  while ${XY} && f() - x < ${m} {`, ...(e ? ['if .$.skill.ready { $ skill; }'] : []).concat(hit).map(l => '    ' + l), '  }'];
+    return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
+  }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec, swirl) {
-    const step = sub(block(k).step || DEF_STEP, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
+  function driverLines(k, fieldSec, swirl, xianyun) {
+    const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
+    if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec));
+    const step = fix(raw);
     const reps = block(k).reps;
     if (reps) return [
       `let i = 0;`,
@@ -1425,7 +1462,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       supportLines(team[i].gc, n, team[d].gc).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
-    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc))).forEach(l => L.push('  ' + l));
+    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun')).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
