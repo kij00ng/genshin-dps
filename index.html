@@ -2140,7 +2140,7 @@ self.onmessage = async (e) => {
   function seededOne(key, gcsl, iters, tag) {
     return once(key, async () => {
       const seeds = Array.from({ length: iters }, (_, i) => 1000 + i);
-      const d = await enqueue(gcsl, iters, false, tag, seeds);
+      const d = await enqueue(gcsl, iters, tag === 'pick', tag, seeds);   // 로테이션 고르기는 맞춤보다 먼저 (다른 것이 뽑혔을 때 버리는 맞춤 계산이 적게)
       const r = GC3.summarize(d.stat, d.details); r.seeded = d.seeded; return r;
     });
   }
@@ -2178,7 +2178,7 @@ self.onmessage = async (e) => {
      후보 사이 차이의 오차가 기댓값 40회에서 치명타를 굴린 100회보다 작다 (파티 6개 확인, 2026-12-08).
      부옵션 맞춤이 고를 때 쓴 시드(1000~)와 겹치지 않게 해서, 그 시드에서 운 좋게 높았던 배분이 높게 나오지 않게 한다 */
   const expOne = (gcsl, iters, tag, from) => once('exp' + iters + (from ? '+' + from : '') + ':' + cacheKey(gcsl), async () => {
-    const d = await enqueue(gcsl, iters, false, tag || 'rank', Array.from({ length: iters }, (_, i) => 1100 + (from || 0) + i), 'exp');
+    const d = await enqueue(gcsl, iters, tag === 'pick', tag || 'rank', Array.from({ length: iters }, (_, i) => 1100 + (from || 0) + i), 'exp');
     return { dps: d.dps, se: d.se, wait: d.wait };
   });
   const runOne = (gcsl, iters, tag) => seededOne(cacheKey(gcsl), gcsl, iters, tag || 'rank');
@@ -2425,12 +2425,13 @@ function withCirclet(m, to) {
 const critCirc = m => false;
 const subsOf = m => m.subs || GC3.defaultSubs(m, CH[m.gc].scale, typeof DEFS !== 'undefined' && DEFS[m.gc] ? DEFS[m.gc].subw : null);
 /* ---- KQM DB 로테이션 (db.kqm.gg에 공유된 gcsim 설정의 로테이션, 파티별 최신 1개) ---- */
-let KQM = null, kqmState = 'idle';
-async function loadKqm() {
+let KQM = null, kqmState = 'idle', kqmLoad = null;
+const loadKqm = () => kqmLoad || (kqmLoad = fetchKqm());
+async function fetchKqm() {
   if (kqmState !== 'idle') return;
   kqmState = 'loading';
   try {
-    const r = await fetch('kqm_presets.json?v=' + (window.KQM_VERSION || '1'));
+    const r = await fetch('kqm_presets.json?v=' + (window.KQM_VERSION || '1'), AbortSignal.timeout ? { signal: AbortSignal.timeout(60000) } : {});
     if (!r.ok) throw new Error(r.status);
     let buf = new Uint8Array(await r.arrayBuffer());
     if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -2448,9 +2449,39 @@ const kqmList = st => { const b = KQM && KQM[teamKey(st)]; if (!b) return [];
 const kqmFor = st => { const l = kqmList(st); if (!l.length) return null; const i = (st.kqmSel || {})[teamKey(st)] || 0; return l[i] || l[0]; };
 const isFinite_ = t => !GC3.isLooping(t);
 
+/* 자동 조립의 서포터 순서 (2026-12-25 사용자 결정): 서포터 3명이 나오는 순서 6가지를 짧게 돌려 파티 DPS가 가장 높은 것을 쓴다.
+   같은 파티라도 순서에 따라 크게 다르다(메인 딜러가 때리기 직전에 어떤 원소가 붙어 있는지가 순서로 정해짐). 재 본 것은 docs/site/supporter-order.md.
+   1) 맞춤 전: 지금 무기·성유물·운명의 자리에 기본 주옵션·부옵션으로 비교해 고른다(ORDERPICK). 좋은 순서는 장비에 따라 바뀐다.
+      서포터는 이름순으로 놓고 비교해서, 어느 칸에 넣었든 맞춤 전이든 후든 같은 설정이면 같은 순서에서 출발한다.
+   2) 맞춘 뒤: 맞춘 옵션으로 한 번 더 비교해 1% 넘게 높은 순서가 있으면 바꾼다(state.fitOrder, 부옵션처럼 맞춤 결과의 하나).
+   순위 계산은 고른 순서를 모든 후보에 그대로 쓴다(st.supOrder) */
+const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], ORDER_ITERS = 8;
+const ORDERPICK = new Map(), ORDERING = new Map();   // 비교한 설정(orderKey) → 서포터 순서 / 아직 비교하고 있는 것
+const nowGear = m => Object.assign({}, m, { subs: subsOf(m) });
+const baseGear = m => { const x = Object.assign({}, m); if (isAuto(m)) { x.subs = null; if (m.mainsAuto !== false) x.mains = newMember(m.gc).mains; } return nowGear(x); };
+const orderState = (st, gear) => { const ms = st.members.map(gear), main = ms.splice(st.driver, 1)[0];
+  ms.sort((a, b) => a.gc < b.gc ? -1 : 1);
+  return Object.assign({}, st, { members: [main, ...ms], driver: 0, rotMode: 'assemble', iters: ORDER_ITERS, supOrder: ms.map(m => m.gc) }); };
+const orderKey = st => histHash((window.GCSIM_VERSION || '') + '|' + gcslOf(orderState(st, baseGear)));
+// 지금 쓰는 서포터 순서. 아직 안 골랐으면 null (칸 순서대로 조립)
+const orderOf = st => { if (st.supOrder) return st.supOrder; const k = orderKey(st), f = st.fitOrder; return (f && f.k === k ? f.o : ORDERPICK.get(k)) || null; };
+const needOrder = st => { const r = rotationOf(st); return r.kind === 'assemble' && !r.order; };
+/* 순서 6가지를 비교한다. keep: 지금 쓰는 순서 (1% 넘게 높은 것이 있을 때만 바꾼다) */
+async function bestOrder(st, gear, keep) {
+  const b = orderState(st, gear), ords = ORDERS.map(p => p.map(i => b.supOrder[i]));
+  const v = await Promise.all(ords.map(o => GCPOOL.expOne(gcslOf(Object.assign({}, b, { supOrder: o })), ORDER_ITERS, 'pick').then(r => r.dps, () => 0)));
+  const top = Math.max(...v), k = keep ? ords.findIndex(o => o.join() === keep.join()) : -1;
+  return !top || (k >= 0 && v[k] * 1.01 >= top) ? keep || ords[0] : ords[v.indexOf(top)];
+}
+function pickOrder(st) {
+  const key = orderKey(st);
+  if (ORDERPICK.has(key)) return Promise.resolve();
+  if (!ORDERING.has(key)) ORDERING.set(key, bestOrder(st, baseGear).then(o => { ORDERPICK.set(key, o); ORDERING.delete(key); }));
+  return ORDERING.get(key);
+}
 /* 로테이션 고르기: 자동이면 KQM DB 로테이션·자동 조립·이 파티에서 직접 편집해 둔 로테이션 중 파티 DPS가 가장 높은 것
    (없는 것은 빼고 비교). 같은 장비로 짧게 돌려 비교한다 (2026-12-04 사용자 지정: 운명의 자리·무기 차이와 5% 기준 없이 그냥 높은 쪽) */
-const AUTOPICK = new Map(), PICKING = new Set();
+const AUTOPICK = new Map(), PICKING = new Map();
 const customOf = st => ((st.customs || {})[teamKey(st)] || '').trim() ? st.customs[teamKey(st)] : '';
 const pickKey = st => JSON.stringify([teamKey(st), st.members.map(m => [m.gc, m.cons, m.weapon, m.refine, m.sets]), st.driver, fieldOf(st), customOf(st)]);
 /* KQM 원소폭발이 에너지 부족으로 안 될 때 얼마나 기다릴지: 파티마다 다르다
@@ -2465,20 +2496,20 @@ const burstModeOf = (st, kq) => st.burstMode || (BWPICK.get(bwKey(st, kq)) || BW
 // 비교 결과의 키: 자동이면 '|a'(KQM 후보·자동 조립·직접 편집), KQM DB 모드면 '|k'(KQM 후보끼리)
 const pickKeyFor = (st, cmp) => pickKey(st) + (cmp ? '|a' : '|k');
 function runPick(key, cmp) {
-  if (PICKING.has(key) || AUTOPICK.has(key)) return;
-  PICKING.add(key);
-  const list = kqmList(state), cu = customOf(state);
+  if (PICKING.has(key)) return PICKING.get(key);
+  const S0 = clone(state), list = kqmList(S0), cu = customOf(S0);   // 비교하는 동안 파티를 바꿔도 이 파티로 끝까지 비교한다
+  S0.members = S0.members.map(baseGear);   // 맞춤 전이든 후든 같은 설정이면 같은 것을 고르게
   const kcs = list;   // 자동이든 KQM DB 모드든 KQM 후보는 모두 재서 가장 높은 것
-  const mk = (mode, bm, kc) => { const t = clone(state); t.rotMode = mode; if (bm) t.burstMode = bm; if (mode === 'custom') t.rotCustom = cu;
+  const mk = (mode, bm, kc) => { const t = clone(S0); t.rotMode = mode; if (bm) t.burstMode = bm; if (mode === 'custom') t.rotCustom = cu;
     if (kc) t.kqmSel = Object.assign({}, t.kqmSel, { [teamKey(t)]: kc.idx });
-    t.members.forEach(m => { m.subs = subsOf(m); }); return t; };
+    return t; };
   const q = g => GCPOOL.quick(g, 30, 'pick').catch(() => null);   // 한 방식이 오류가 나도 나머지로 고른다
-  const tk = teamKey(state) + '|' + state.driver;
+  const tk = teamKey(S0) + '|' + S0.driver;
   // 1) KQM 후보마다 원소폭발 건너뛰기 방식으로 재서 가장 높은 후보를 고르고, 2) 그 후보만 원소폭발 대기 방식 세 가지를 더 잰다
   const kqP = !kcs.length ? Promise.resolve(null) : Promise.all(kcs.map(kc => q(gcslOf(mk('kqm', 'skip', kc))))).then(rs => {
     let bi = -1; rs.forEach((r, i) => { if (r && (bi < 0 || r.dps > rs[bi].dps)) bi = i; });
     if (bi < 0) return null;
-    const kc = kcs[bi], ra = rs[bi], bk = bwKey(state, kc);
+    const kc = kcs[bi], ra = rs[bi], bk = bwKey(S0, kc);
     const ga = gcslOf(mk('kqm', 'skip', kc)), gy = gcslOf(mk('kqm', 'retry', kc)), gz = gcslOf(mk('kqm', 'retryAll', kc));
     return Promise.all([q(gcslOf(mk('kqm', 'wait', kc))), gy !== ga ? q(gy) : null, gz !== gy && gz !== ga ? q(gz) : null]).then(([rw, ry, rz]) => {
       rw = rw || { dps: 0 };
@@ -2490,12 +2521,28 @@ function runPick(key, cmp) {
       return { dps: Math.max(ra.dps, rw.dps, ry ? ry.dps : 0, rz ? rz.dps : 0), idx: kc.idx, all: rs.map(r => r ? r.dps : null) };
     });
   });
-  Promise.all([kqP, cmp ? q(gcslOf(mk('assemble'))) : null, cmp && cu ? q(gcslOf(mk('custom'))) : null]).then(([kr, rb, rc]) => {
+  const run = Promise.all([kqP, cmp ? pickOrder(S0).then(() => q(gcslOf(mk('assemble')))) : null, cmp && cu ? q(gcslOf(mk('custom'))) : null]).then(([kr, rb, rc]) => {
     const kq = kr ? kr.dps : 0;
     const c = [['kqm', kq], ['assemble', rb ? rb.dps : 0], ['custom', rc ? rc.dps : 0]].filter(x => x[1] > 0).sort((p, q) => q[1] - p[1]);
     AUTOPICK.set(key, { pick: c.length ? c[0][0] : (list.length ? 'kqm' : 'assemble'), kq: kq || null, kqIdx: kr ? kr.idx : null, kqAll: kr ? kr.all : null,
       asm: rb ? rb.dps : null, cus: rc ? rc.dps : null });
-  }, () => AUTOPICK.set(key, { pick: list.length ? 'kqm' : 'assemble' })).finally(() => { PICKING.delete(key); if (pickKeyFor(state, cmp) === key) render(); });
+  }).catch(() => AUTOPICK.set(key, { pick: list.length ? 'kqm' : 'assemble' })).then(() => { PICKING.delete(key); });
+  PICKING.set(key, run);
+  return run;
+}
+/* 로테이션 정하기: 아직 비교할 것(KQM 후보·자동 조립·직접 편집, 서포터 순서)이 남았으면 비교를 시작하고 그 약속을, 다 정했으면 null을 돌려준다.
+   주옵션·부옵션 맞춤은 다 정한 뒤에 시작한다. KQM 파티만 비교하는 동안 첫 후보로 미리 맞추기 시작하고, 다른 것이 뽑히면 그 맞춤을 멈춘다 */
+let applying = null;   // 순위표에서 적용한 장비의 로테이션을 정하는 중 (applyPatch). 끝날 때까지 맞춤을 시작하지 않는다
+function choose(inner) {
+  if (applying && !inner) return applying;
+  const mode = state.rotMode || 'auto', cmp = mode === 'auto';
+  if ((cmp || mode === 'kqm') && (kqmState === 'idle' || kqmState === 'loading')) return loadKqm();
+  if (cmp ? kqmFor(state) || customOf(state) : mode === 'kqm' && kqmFor(state)) {
+    const key = pickKeyFor(state, cmp);
+    if (!AUTOPICK.has(key)) return runPick(key, cmp);
+  }
+  if (state.fitOrder && needFit(state)) state.fitOrder = null;   // 다시 맞출 때는 처음 고른 순서에서 출발한다
+  return needOrder(state) ? pickOrder(state) : null;
 }
 function rotationOf(st) {
   const mode = st.rotMode || 'auto';
@@ -2508,13 +2555,15 @@ function rotationOf(st) {
   // 비교에서 가장 높았던 KQM 후보
   if (ap && ap.kqIdx != null && !forced) kq = kqmList(st)[ap.kqIdx] || kq;
   if (ap && ap.pick === 'custom' && cu) return { text: cu, kind: 'custom', autoPicked: ap };
-  if (ap && ap.pick === 'assemble') {
-    const team = st.members.map(m => ({ gc: m.gc, ko: CH[m.gc].ko }));
-    return { text: ROT.assemble(team, { driverIdx: st.driver, field: fieldOf(st) }), kind: 'assemble', autoPicked: ap, kq };
-  }
+  if (ap && ap.pick === 'assemble') return Object.assign(assembled(st), { autoPicked: ap, kq });
   if (kq && (mode === 'kqm' || mode === 'auto')) return { text: kq.rot, kind: 'kqm', kq, autoPicked: ap && (ap.asm || ap.cus) ? ap : null };
-  const team = st.members.map(m => ({ gc: m.gc, ko: CH[m.gc].ko }));
-  return { text: ROT.assemble(team, { driverIdx: st.driver, field: fieldOf(st) }), kind: 'assemble', autoPicked: ap && ap.cus ? ap : null };
+  return Object.assign(assembled(st), { autoPicked: ap && ap.cus ? ap : null });
+}
+// 자동 조립: 고른 순서대로 서포터 → 메인 딜러. order = 고른 순서 (아직 안 골랐으면 null)
+function assembled(st) {
+  const order = orderOf(st), sup = order || st.members.filter((m, i) => i !== st.driver).map(m => m.gc);
+  const team = [...sup, st.members[st.driver].gc].map(gc => ({ gc, ko: CH[gc].ko }));
+  return { text: ROT.assemble(team, { driverIdx: sup.length, field: fieldOf(st) }), kind: 'assemble', order };
 }
 function gcslOf(st) {
   const rot = rotationOf(st);
@@ -2589,6 +2638,7 @@ async function quickState(st, i, o, probe) {
 }
 async function optimizeState(st, idxs, o) {
   o = o || {};
+  { const od = rotationOf(st).order; if (od) st = Object.assign({}, st, { supOrder: od }); }
   const ms = clone(st.members);
   // 예전에 맞춰 둔 주옵션이 지정한 목록 밖이면 기본값에서 출발한다
   // 파티 계산의 자동 주옵션은 늘 기본값에서 출발한다: 지난 파티에서 맞춘 주옵션(브라우저에 남음)에서 출발하면 같은 파티도 불러온 순서에 따라 결과가 달랐다
@@ -2624,32 +2674,36 @@ function favoniusFallback(cappedIdx, res0) {
   if (h == null) return;
   const m = ms[h];
   state.favAuto = { key, gc: m.gc, from: m.weapon, fromRefine: m.refine, short: cappedIdx.map(i => ms[i].gc), pending: true,
-    before: res0 && res0.dps, saved: ms.map(x => isAuto(x) ? { subs: clone(x.subs), mains: clone(x.mains) } : null) };
+    before: res0 && res0.dps, order: state.fitOrder, saved: ms.map(x => isAuto(x) ? { subs: clone(x.subs), mains: clone(x.mains) } : null) };
   m.weapon = WDEF[CH[m.gc].weapon]; m.refine = 5;
   setTimeout(render, 0);   // 장비가 바뀌었으니 다시 맞춘다
 }
 function autoFit() {
   if (fit.running) return fit.promise;
-  fit.running = true; fit.err = null; fit.msg = '계산하는 중…';
+  const sig = optSig(state);
+  fit.running = true; fit.err = null; fit.msg = '계산하는 중…'; fit.sig = sig;
   fit.promise = (async () => {
-    const sig = optSig(state);
     const idxs = state.members.map((m, i) => isAuto(m) ? i : -1).filter(i => i >= 0);
     const st = clone(state);
     idxs.forEach(i => { st.members[i].subs = null; });
-    let r = null;
+    let r = null, order = null, stop = false;
     try {
       await GCPOOL.init();
       // 진행률: 줄어들지 않게 가장 높았던 값을 쓴다 (끝나기 전까지 99%)
       let shown = 0;
       const show = () => { fit.msg = `계산하는 중… ${shown}%`; const el = document.getElementById('fitMsg'); if (el) el.textContent = fit.msg; };
       show();
-      r = await optimizeState(st, idxs, { onProgress: f => { const p = Math.min(99, Math.floor(f * 100)); if (p > shown) { shown = p; show(); } } });
-    } catch (e) { fit.err = e.message; }
-    // 그 사이 장비·파티가 바뀌었으면 버리고 다시 (render가 다시 부른다)
-    if (optSig(state) === sig) {
+      r = await optimizeState(st, idxs, { stopped: () => optSig(state) !== sig, onProgress: f => { const p = Math.min(99, Math.floor(f * 100)); if (p > shown) { shown = p; show(); } } });
+      order = rotationOf(st).order;
+      if (order) { idxs.forEach(i => { st.members[i].subs = r.subs[i]; st.members[i].mains = r.mains[i]; }); order = await bestOrder(st, nowGear, order); }
+      for (let c; optSig(state) === sig && (c = choose());) await c;   // KQM 파티: 로테이션 비교가 아직이면 끝날 때까지 기다린다
+    } catch (e) { stop = e.message === 'cancelled'; fit.err = e.message; }
+    // 그 사이 장비·파티·로테이션이 바뀌었으면 버리고 다시 (render가 다시 부른다)
+    if (!stop && optSig(state) === sig) {
       idxs.forEach(i => { const m = state.members[i];
         if (r) { m.subs = r.subs[i]; m.mains = Object.assign({}, r.mains[i]); } else m.subs = subsOf(Object.assign({}, m, { subs: null }));
         m.subsSrc = 'auto'; });
+      if (order) state.fitOrder = { k: orderKey(state), o: order };
       state.autoSig = optSig(state);
       state.autoCapped = r ? r.capped.map(i => state.members[i].gc) : [];
       // 페보니우스를 쥐여 준 뒤의 맞춤이면: 파티 DPS가 1% 넘게 오를 때만 유지하고, 아니면 원래 무기·옵션으로 되돌린다
@@ -2662,6 +2716,7 @@ function autoFit() {
           if (m) { m.weapon = fa.from; m.refine = fa.fromRefine; }
           fa.saved.forEach((x, j) => { const y = state.members[j]; if (x) { y.subs = x.subs; y.mains = x.mains; } });
           fa.reverted = true;
+          state.fitOrder = fa.order || null;
           state.autoSig = optSig(state);
         } else fa.gain = r.res.dps / fa.before - 1;
       } else if (r && r.capped.length) favoniusFallback(r.capped, r.res);
@@ -2676,7 +2731,7 @@ const ignOf = (g, it) => g.replace(/^options /m, 'options ignore_burst_energy=tr
 // 순위표 등은 원충 맞춤이 끝난 부옵션으로 계산해야 한다
 // 맞춤이 끝난 뒤 페보니우스 자동 배정 등으로 다시 맞추는 경우가 있어, 장비가 더 바뀌지 않을 때까지 기다린다
 // (예전에는 첫 맞춤만 기다려서, 파티를 불러오자마자 연 순위가 중간 장비를 '현재'로 계산하고 저장된 순위표도 다시 못 썼음, 2026-12-11)
-const fitReady = async () => { for (let k = 0; k < 6; k++) { if (needFit(state)) await autoFit(); else if (fit.running) await fit.promise; else return; } };
+const fitReady = async () => { for (let k = 0; k < 10; k++) { const c = choose(); if (c) await c; else if (needFit(state)) await autoFit(); else if (fit.running) await fit.promise; else return; } };
 
 /* ---- 렌더 ---- */
 let last = { gcsl: null, res: null, err: null };
@@ -2702,13 +2757,17 @@ function render() {
   save();
   // 설정을 바꾼 뒤 "계산하기"를 누르기 전: 아무 계산도 시작하지 않는다
   const gated = state.calcSig !== inputSig(state);
-  const fitting = !gated && needFit(state) && GCPOOL.state.status !== 'error';
+  const live = !gated && GCPOOL.state.status !== 'error';
+  const picking = live ? choose() : null;   // 로테이션부터 정하고
+  if (picking) picking.then(rerender);
+  const fitting = live && !applying && (!picking || rotationOf(state).kind === 'kqm') && needFit(state);   // 그 로테이션으로 주옵션·부옵션을 맞춘다
+  if (fit.running && fit.sig !== optSig(state)) GCPOOL.cancelQueued('fit');   // 맞추는 도중에 파티나 로테이션이 바뀌었으면 멈춘다
   if (fitting) autoFit();
   const gcsl = gcslOf(state);
-  let res = fitting || gated ? null : GCPOOL.cached(gcsl), err = null;
+  let res = fitting || gated || picking ? null : GCPOOL.cached(gcsl), err = null;
   // 이 설정이 이미 오류로 끝났으면 다시 돌리지 않는다 (다시 그릴 때마다 새로 시작해 끝없이 반복되던 문제, 2026-12-25)
   const failed = last.gcsl === gcsl && last.err;
-  if (!gated && !fitting && !res && !failed && GCPOOL.state.status !== 'error') {
+  if (live && !picking && !fitting && !res && !failed) {
     // 설정이 바뀌었으면 아직 시작 안 한 이전 계산은 버린다
     if (last.gcsl && last.gcsl !== gcsl) GCPOOL.cancelQueued('main');
     GCPOOL.run(gcsl, state.iters).then(() => { if (last.gcsl === gcsl) rerender(); },
@@ -2728,11 +2787,6 @@ function render() {
   const dur = res && res.duration && isFinite_(rotationOf(state).text) ? res.duration : state.duration;
   const rot = rotationOf(state);
   if (res && !gated && !fitting) recordHist(res, rot, gcsl);   // 끝난 계산은 기록에 남긴다
-  { const mode = state.rotMode || 'auto';
-    if (!gated && GCPOOL.state.status === 'ready' && ((mode === 'kqm' && kqmFor(state)) || (mode === 'auto' && (kqmFor(state) || customOf(state))))) {
-      const cmp = mode === 'auto';
-      runPick(pickKeyFor(state, cmp), cmp);
-    } }
   const st = GCPOOL.state.status;
 
   let h = '';
@@ -2792,11 +2846,14 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
+    ${rot.kind === 'assemble' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0">${rot.order
+      ? `서포터 순서: <b>${rot.order.map(gc => esc(CH[gc].ko)).join(' → ')}</b>. 순서 6가지를 지금 장비로 짧게 계산해 보고 파티 DPS가 가장 높은 순서로 정했습니다.`
+      : '서포터 순서는 계산할 때 파티 DPS가 가장 높은 것으로 정합니다.'}</div>` : ''}
     ${rot.kind === 'assemble' && state.rotMode === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0"><b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만듭니다.<br>
-      · 한 사이클에서 2·3·4번 칸 서포터가 차례로 자기 블록을 한 번씩 쓰고, 이어서 1번 칸 메인 딜러가 정해진 시간(또는 횟수)만큼 공격합니다. 이 사이클을 반복합니다.<br>
+      · 한 사이클에서 서포터 3명이 차례로 자기 블록을 한 번씩 쓰고, 이어서 1번 칸 메인 딜러가 정해진 시간(또는 횟수)만큼 공격합니다. 이 사이클을 반복합니다.<br>
       · 캐릭터별로 메인 딜러 블록과 서포터 블록이 따로 있으며, 해당 블록은 캐릭터의 스킬 효과와 KQM 파티에서 그 캐릭터를 가장 많이 쓰는 방식을 참고해 만들었습니다.<br>
       · 원소폭발이 필요한 캐릭터는 에너지가 차 있으면 바로 쓰고, 6 이하로 모자라면 최대 2초까지 기다렸다가 씁니다.<br>
-      · 칸 순서는 캐릭터 카드에서 바꿀 수 있습니다. ${autoNotes()}</div>${similarTeams()}` : ''}
+      · 메인 딜러는 캐릭터 카드의 ▲▼로 1번 칸에 올려 바꿀 수 있습니다. 2·3·4번 칸의 순서는 로테이션에 영향을 주지 않습니다. ${autoNotes()}</div>${similarTeams()}` : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -2878,7 +2935,7 @@ function kqmInfo(k) {
 }
 /* 이 파티의 KQM 설정이 없을 때: 3명이 같은 파티 중 많이 올라온 것 */
 function similarTeams() {
-  if (!KQM) return '';
+  if (!KQM || kqmFor(state)) return '';
   const cur = state.members.map(m => m.gc);
   const list = [];
   for (const k in KQM) {
@@ -2978,7 +3035,7 @@ function applyParty(draft) {
   state.driver = 0;   // 메인 딜러는 항상 1번 칸
   return true;
 }
-// asm: 자동 조립 로테이션일 때만 칸 순서·메인 딜러가 로테이션에 영향을 주므로 그때만 보여 준다
+// asm: 자동 조립 로테이션일 때만 메인 딜러(1번 칸)가 로테이션에 영향을 주므로 그때만 MAIN 표시를 보여 준다
 function memberCard(m, i, res, asm) {
   const c = CH[m.gc];
   const col = ELE[c.ele] ? ELE[c.ele][1] : '#ccc';
@@ -2992,7 +3049,7 @@ function memberCard(m, i, res, asm) {
   const f = (label, inner) => `<div class="f"><label>${label}</label>${inner}</div>`;
   const art = ART(m.gc);
   // MAIN 표시: 계산 전에는 이름 바로 옆, 계산이 끝나 DPS가 나오면 DPS·비중 뒤로
-  const mainTag = asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 순서는 캐릭터 카드에서 바꿀 수 있습니다">MAIN</span>` : '';
+  const mainTag = asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 서포터가 나오는 순서는 자동으로 정합니다">MAIN</span>` : '';
   return `<div class="card mc" style="--el:${col}">
     <div class="art">
       ${art ? `<img src="${art}" alt="${esc(c.ko)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${esc(c.ko).slice(0, 1)}'}))">`
@@ -3314,7 +3371,10 @@ function resetSubsIfCapped(i) {
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
 const FIT_VER = 7;
-const optSig = st => JSON.stringify([FIT_VER, st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]), rotationOf(st).text, st.duration, st.enemyLv, st.res, st.particles]);
+const optSig = st => { const r = rotationOf(st), way = r.kind === 'kqm' ? burstModeOf(st, r.kq) : '';   // KQM은 원소폭발을 기다리는 방식도 비교해서 정한다
+  const ms = st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]);
+  if (r.kind === 'assemble') ms.sort((a, b) => a[0] < b[0] ? -1 : 1);   // 자동 조립은 2·3·4번 칸의 순서와 상관없으니, 칸만 바꿨을 때는 다시 맞추지 않는다
+  return JSON.stringify([FIT_VER, ms, r.text + (way && way !== 'skip' ? '|' + way : ''), st.duration, st.enemyLv, st.res, st.particles]); };
 
 /* ---- 모달 ---- */
 function modal(title, sub, body, keep) {
@@ -3419,7 +3479,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   approveCalc();   // 순위를 여는 것은 지금 설정으로 계산하겠다는 뜻
   const token = {}; window._rank = token;
   GCPOOL.cancelQueued('rank');
-  if (needFit(state) || fit.running) {
+  if (choose() || needFit(state) || fit.running) {
     modal(title, '계산하는 중… 끝나면 순위를 보여 줍니다', '');
     await fitReady();
     if (window._rank !== token) return;
@@ -3431,8 +3491,10 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const refit = state.autoER !== false && isAuto(state.members[i]);
   const team = refit ? state.members.map((m, j) => isAuto(m) ? j : -1).filter(j => j >= 0) : [];
   // 자동 선택(KQM ↔ 자동 조립 ↔ 직접 편집)은 장비마다 달라질 수 있어, 순위 계산 중에는 지금 로테이션으로 고정해 같은 사이클로 비교한다
-  const baseKind = rotationOf(state).kind;
+  // 자동 조립의 서포터 순서도 지금 것으로 고정한다 (후보마다 6가지를 비교하면 순위 계산이 느려진다)
+  const baseRot = rotationOf(state), baseKind = baseRot.kind;
   const fixRot = st => {
+    if (baseRot.order) st.supOrder = baseRot.order;
     if ((state.rotMode || 'auto') === 'auto' && (baseKind === 'kqm' || baseKind === 'assemble' || baseKind === 'custom')) {
       st.rotMode = baseKind; if (baseKind === 'custom') st.rotCustom = customOf(state);
       if (baseKind === 'kqm') st.kqmSel = Object.assign({}, state.kqmSel, { [teamKey(state)]: rotationOf(state).kq.idx }); }
@@ -3619,17 +3681,29 @@ async function rankRun(i, cands, title, sub, cols, opts) {
 }
 window.applyPatch = (i, pid) => {
   const p = clone(PATCH[pid] || null); if (!p) return;
-  const m = state.members[i];
+  const m = state.members[i], was = rotationOf(state);
   if (!m.subs) m.subs = subsOf(m);
   if (p.__rotMode) { state.rotMode = p.__rotMode; delete p.__rotMode; }
   if (p.__adaptLow) { state.adaptLow = true; delete p.__adaptLow; }
   // 순위 계산 때 함께 다시 맞춘 파티원의 주옵션·부옵션도 그대로 적용한다 (그래야 순위표 숫자가 그대로 나온다)
   if (p.__team) { p.__team.forEach(t => { const x = state.members[t.j]; if (x) { x.mains = t.mains; x.subs = t.subs; x.subsSrc = 'auto'; } }); delete p.__team; }
   Object.assign(m, p);
-  // 순위표 숫자가 그대로 나오도록: 원충 맞춤은 다시 하지 않는다 (인게임에서 바꿔 끼운 것과 같음)
-  if (state.autoER !== false && !state.members.some(x => x.subsSrc === 'default')) state.autoSig = optSig(state);
-  closeModal(); approveCalc(); render();
+  closeModal(); approveCalc();
+  applying = applied(was).catch(() => {}).then(() => { applying = null; });
+  render();
 };
+// 적용한 장비로 로테이션을 다시 고른다. 로테이션이 그대로면 순위표 숫자가 그대로 나오도록 맞춤은 다시 하지 않는다 (인게임에서 바꿔 끼운 것과 같음)
+async function applied(was) {
+  const sig = inputSig(state);
+  for (let c; (c = choose(true));) await c;
+  const now = rotationOf(state), asm = was.order && now.order;
+  // 자동 조립이면 순위표를 계산한 서포터 순서를 그대로 쓰고, 이 장비로 1% 넘게 높은 순서가 있을 때만 바꾼다
+  const best = asm && await bestOrder(state, nowGear, was.order);
+  if (inputSig(state) !== sig) return;   // 그 사이에 다른 설정으로 바꿨으면 그대로 둔다
+  if (asm) state.fitOrder = { k: orderKey(state), o: best };
+  if ((asm || now.text === was.text) && state.autoER !== false && !state.members.some(x => x.subsSrc === 'default')) state.autoSig = optSig(state);
+  approveCalc();
+}
 let SEEDED = false;
 GCPOOL.caps && setTimeout(() => GCPOOL.caps().then(c => { SEEDED = !!c.seed; }).catch(() => {}), 0);
 // 순위 창 공통 설명: 무엇을 다시 맞추는지 + 표 읽는 법
