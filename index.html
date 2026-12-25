@@ -1248,6 +1248,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 7.3 다니카·아나스타샤 (2026-12-17, 둘 다 2026-12-25에 유튜브 영상으로 다시 잼) ----
+  // 한운 원소폭발의 낙하 공격 버프가 있는지, 있을 때의 낙하 공격 한 번 (KQM 한운 파티와 같이 충돌 피해는 절반만 맞는다고 봄)
+  const XY = '.$.status.xianyun-airborne-buff', XP = `$ jump; if .airborne { $ high_plunge[collision=rand()>0.5]; } if ${XY} { $ dash; }`;
   Object.entries({
     // 다니카 서포터: 번개 닻이 없으면 E로 닻만 꺼내고 넘어간다(이때 원소폭발은 아껴 둠). 닻이 있고 청결이 가득하면 교체 등장만 해서
     //   「호위의 의지」를 쓰고, 청결이 모자라면 E(쿨타임 1초 이하일 때만), 그다음 원소폭발.
@@ -1303,6 +1305,36 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   원소폭발이 3초 안에 돌아오면 평타로 기다린다. 고르기 +27%(+14%), 확인 +24%(+7%). 원소폭발이 없을 때 평타4 강공격5는 +18%, 필드 12초에 순서만 바꾸면 +2%.
     aratakiitto: {"step": ["let w = 0;", "while !.$.burst.ready && .$.burst.cd < 180 && .$.energy > 60 && w < 4 { $ attack; w = w + 1; }",
       "if .$.burst.ready { $ attack, burst[prestack=1], attack; if .$.skill.ready { $ skill; } $ attack:2, charge:5, attack:4, charge:5; if .$.skill.ready { $ skill, charge; } } else { if .$.skill.ready { $ skill; } $ attack:2, charge; }"], "reps": 1},
+    // ---- 메인 딜러 10명 다시 짜기 (2026-12-25, 엔진 v43) ----
+    //   KQM 로테이션의 61~77%이던 메인들. 파티 mains2-teams.json, 후보 mains2.mjs·mains2f.mjs. 고르기 = KQM 3~8파티, 확인 = 안 쓴 KQM 3~14파티 + KQM에 없는 조합 10파티.
+    //   숫자는 전 블록 대비 평균(최저). 필드 시간이 있는 블록도 한운 낙하 공격 버프가 남아 있으면 조금 더 친다(XY, XP). 어떤 경우에도 행동을 하나는 해야 함(없으면 시간이 안 흘러 멈춘다).
+    // 바레사: 강공격 뒤 낙하 공격을 빼먹고 있었다. E·평타·낙하(E가 없으면 강공격·낙하)마다 원소폭발. 필드 12초. 고르기 +41%(+22%), 확인 +43%(+24%), 6돌 +84%. 8초 +38%, 14초 +43%.
+    varesa: {"step": [`if .$.skill.ready { $ skill, attack, high_plunge[collision=1]; } else if ${XY} { $ jump; if .airborne { $ high_plunge[collision=1]; } } else { $ charge, high_plunge[collision=1]; }`,
+      "if .$.burst.ready { $ burst; }"], "field": 12},
+    // 자백: E가 3초 안에 돌아오면 기다렸다가, 월상 전환 15초가 끝날 때까지 평타4와 E. E가 멀면 평타2만 하고 교체. 고르기 +28%(+21%), 확인 +27%(+12%), 6돌 +42%. 필드 15초 고정 +18%.
+    zibai: {"step": ["while !.$.skill.ready && .$.skill.cd < 180 { $ attack; }",
+      "if .$.skill.ready { $ skill; while .$.status.zibai-skill { if .$.burst.ready { $ burst; } $ attack:4; if .$.skill.ready { $ skill; } } } else { $ attack:2; }"], "reps": 1},
+    // 응광: 필드 12초 → E 대시, 평타, 원소폭발, 강공격만 하고 교체. 바위 결정 조각을 주움(KQM과 같음. 전에는 안 주워서 보호막이 있어야 하는 성유물·무기 효과가 없었다).
+    //   고르기 +29%(+5%), 확인 +24%(-4%). 강공격 2번 +25%, 3번 +25%, 조각만 줍고 12초 그대로 +14%.
+    ningguang: {"step": ["if .$.skill.ready { $ skill, dash; }", 'pick_up_crystallize("any");', "$ attack;", "if .$.burst.ready { $ burst; }", "$ charge;", 'pick_up_crystallize("any");'], "reps": 1},
+    // 케이아: 필드 12초 평타 → 5초 동안 E·원소폭발·평타2 강공격(한운 버프가 있으면 11초까지 낙하). 고르기 +17%(-2%), 확인 +20%(-4%). 8초는 평균 비슷하지만 치오리·중운 파티가 -19%.
+    kaeya: {"step": ["let t = f();", `while f() - t < 300 || (${XY} && f() - t < 660) { if .$.skill.ready { $ skill; } if .$.burst.ready { $ burst; } if ${XY} { ${XP} } else { $ attack:2, charge; } }`], "reps": 1},
+    // 다이루크: 한운 버프가 있으면 낙하 공격으로 13초까지. 다른 파티는 전과 같음(9초). 고르기 +24%(-1%), 확인 +11%(-6%), 한운 파티만 보면 대체로 +15~+80%.
+    diluc: {"step": ["let t = f();", `while f() - t < 540 || (${XY} && f() - t < 780) { if .$.burst.ready { $ burst; } if .$.skill.ready { $ skill; } if ${XY} { ${XP} } else { $ attack; } }`], "reps": 1},
+    // 프레미네: E → 평타1 원소폭발 → 10초(원소폭발이 없으면 5초) 동안 평타2 E. 한운 버프가 있으면 낙하. 고르기 +14%(-4%), 확인 +6%(-8%).
+    freminet: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ attack, burst; }", "let lim = 300;", "if .$.status.freminet-stalking { lim = 600; }", "let t = f();",
+      `while f() - t < lim || (${XY} && f() - t < 600) { if ${XY} { ${XP} } else if .$.status.freminet-pers-time { $ attack:2, skill; } else if .$.skill.ready { $ skill; } else { $ attack:2; } }`], "reps": 1},
+    // 유라: 원소폭발이 있을 때만 KQM 순서로 다 치고(E 평타1, 원소폭발, 평타4, 꾹 E, 평타4 대시 평타2), 없으면 E 평타4만(E가 1.5초 안에 돌아오면 평타를 치며 기다림). 한운 버프가 있으면 버프가 끝날 때까지 낙하와 꾹 E.
+    //   고르기 +14%(-2%), 확인 +18%(-0%). 한운 낙하 없이 +5%.
+    eula: {"step": [`if ${XY} { if .$.burst.ready { $ burst; } while ${XY} { if .$.skill.ready { $ skill[hold=1]; } else { ${XP} } } $ attack; if .$.skill.ready { $ skill; } }`
+      + " else if .$.burst.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; } else { while !.$.skill.ready && .$.skill.cd < 90 { $ attack; } if .$.skill.ready { $ skill; } $ attack:4; }"], "reps": 1},
+    // 야에 미코: E 3번(사이에 평타1) → 평타1 원소폭발 → E 3번 다시 → 평타1 → 교체. 전에는 필드 12초를 평타로 채웠다. 고르기 +16%(+6%), 확인 +15%(-2%). 끝에 평타2 강공격 대시 +8%, 두 번 +5%.
+    yaemiko: {"step": ["if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ attack, burst, skill, attack, skill, attack, skill; }",
+      `while ${XY} { ${XP} }`, "$ attack;"], "reps": 1},
+    // 나비아: 원소폭발 → 꾹 E → 평타3 대시 평타2 → 교체. 필드 10초를 없앰. 고르기 +14%(+2%), 확인 +7%(-14%, 바위 행자·마비카·베넷). E 두 번 -2%, 평타3만 +9%.
+    navia: {"step": ["if .$.burst.ready { $ burst; }", 'pick_up_crystallize("any");', "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:3, dash, attack:2;"], "reps": 1},
+    // 가명: 원소폭발이 있으면 10초 동안 E 낙하와 평타, 없으면 E 낙하 평타2만 하고 교체. 고르기 +5%(-2%), 확인 +4%(-5%). 13초는 +6%지만 -16%까지 내리는 파티가 있음.
+    gaming: {"step": ["if .$.burst.ready { $ burst; let t = f(); while f() - t < 600 { if .$.skill.ready { $ skill, low_plunge; } else { $ attack; } } } else { if .$.skill.ready { $ skill, low_plunge; } $ attack:2; }"], "reps": 1},
     // ---- 서포터 블록 다시 비교 (2026-12-25, 엔진 v42) ----
     //   KQM에서 45파티 이상 서포터로 쓰인 62명을 KQM의 많이 쓰는 묶음(sup-patterns.mjs)과 순서·동작 바꾸기로 훑고(sup-scan.mjs, 메인이 다른 8파티씩),
     //   +2%가 넘은 후보만 안 쓴 KQM 16파티 + KQM에 없는 무작위 12파티로 확인했다. 평균 +1.5% 이상, 오른 파티가 내린 파티의 두 배쯤, 최저 -10% 안쪽인 것만 넣음.
