@@ -1277,7 +1277,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // ---- 메인 딜러 6명 다시 짜기 (2026-12-25, 엔진 v42) ----
     //   자동 블록이 같은 파티·장비의 KQM 로테이션보다 많이 낮던 순서(work/block-test/kqm-gap.mjs)로 골랐다. 파티 목록 six-teams.json, 후보 six.mjs.
     //   고르기 = KQM에서 많이 쓰인 10파티, 확인 = 고를 때 안 쓴 KQM 14파티 + KQM에 없는 무작위 10파티. 숫자는 전 블록 대비 평균(최저).
-    // 날라니: E → 걸어서 파도 추진력 3을 채우고 물기 3번 → 밤혼을 바로 끝냄(E 쿨타임은 밤혼이 끝날 때부터) → 원소폭발(밤혼 발산 중첩이 쌓인 뒤) → 교체.
+    // 말라니: E → 걸어서 파도 추진력 3을 채우고 물기 3번 → 밤혼을 바로 끝냄(E 쿨타임은 밤혼이 끝날 때부터) → 원소폭발(밤혼 발산 중첩이 쌓인 뒤) → 교체.
     //   전에는 추진력을 안 쌓고 물었다. 고르기 +67%(+11%), 확인 +60%(+13%). 물기 2번 +54%, 밤혼이 끝날 때까지 +58%, E 두 번 +16%, 원소폭발 먼저 +48%.
     mualani: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let b = 0;",
       "while .$.nightsoul.state && b < 3 { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }",
@@ -1331,7 +1331,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 야에 미코: E 3번(사이에 평타1) → 평타1 원소폭발 → E 3번 다시 → 평타1 → 교체. 전에는 필드 12초를 평타로 채웠다. 고르기 +16%(+6%), 확인 +15%(-2%). 끝에 평타2 강공격 대시 +8%, 두 번 +5%.
     yaemiko: {"step": ["if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ attack, burst, skill, attack, skill, attack, skill; }",
       `while ${XY} { ${XP} }`, "$ attack;"], "reps": 1},
-    // 나비아: 원소폭발 → 꾹 E → 평타3 대시 평타2 → 교체. 필드 10초를 없앰. 고르기 +14%(+2%), 확인 +7%(-14%, 바위 행자·마비카·베넷). E 두 번 -2%, 평타3만 +9%.
+    // 나비아: 원소폭발 → 꾹 E → 평타3 대시 평타2 → 교체. 필드 10초를 없앰. 고르기 +14%(+2%), 확인 +7%(-14%, 바위 여행자·마비카·베넷). E 두 번 -2%, 평타3만 +9%.
     navia: {"step": ["if .$.burst.ready { $ burst; }", 'pick_up_crystallize("any");', "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:3, dash, attack:2;"], "reps": 1},
     // 가명: 원소폭발이 있으면 10초 동안 E 낙하와 평타, 없으면 E 낙하 평타2만 하고 교체. 고르기 +5%(-2%), 확인 +4%(-5%). 13초는 +6%지만 -16%까지 내리는 파티가 있음.
     gaming: {"step": ["if .$.burst.ready { $ burst; let t = f(); while f() - t < 600 { if .$.skill.ready { $ skill, low_plunge; } else { $ attack; } } } else { if .$.skill.ready { $ skill, low_plunge; } $ attack:2; }"], "reps": 1},
@@ -1339,7 +1339,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   KQM에서 45파티 이상 서포터로 쓰인 62명을 KQM의 많이 쓰는 묶음(sup-patterns.mjs)과 순서·동작 바꾸기로 훑고(sup-scan.mjs, 메인이 다른 8파티씩),
     //   +2%가 넘은 후보만 안 쓴 KQM 16파티 + KQM에 없는 무작위 12파티로 확인했다. 평균 +1.5% 이상, 오른 파티가 내린 파티의 두 배쯤, 최저 -10% 안쪽인 것만 넣음.
     //   원소폭발을 쓸지는 그대로 두었다. 숫자는 안 쓴 파티 평균(최저).
-    //   넣지 않음: 야란 원소폭발 먼저(+1.8%, 오름 27/내림 17), 모나 강공격 → 평타(+1.8%, 최저 -10.5% 날라니·마비카·모나), 행추 평타 먼저(+1.6%, 무작위 -0.9%), 리사(새 파티 -0.4%), 닐루 E 4번(절반이 내림).
+    //   넣지 않음: 야란 원소폭발 먼저(+1.8%, 오름 27/내림 17), 모나 강공격 → 평타(+1.8%, 최저 -10.5% 말라니·마비카·모나), 행추 평타 먼저(+1.6%, 무작위 -0.9%), 리사(새 파티 -0.4%), 닐루 E 4번(절반이 내림).
     // 콜롬비나: 원소폭발 동안 E가 돌아오면 한 번 더. +2.5%(-0.5%)
     columbina: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill, attack; }"]},
     // 라이덴: 원소폭발을 쓰고 바로 나가던 것을 평타 4타까지 치고 나감(에너지 회복 포함). +5.7%(-7.8%). 8타 +7%(-14%).
