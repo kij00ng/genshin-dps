@@ -614,8 +614,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
      "메인 딜러로 필드에 있을 때 한 동작"(step)을 gcsl 조각으로 정의한다.  $ = 캐릭터 이름
    · 정해진 순서대로 서포터 블록을 돌리고(순서는 사이트가 계산해서 고름), 메인 딜러가 정해진 시간 동안 step을 반복한다.
    · 정의가 없는 캐릭터는 기본 블록(스킬 → 원소폭발 / 원소폭발·스킬·일반 공격)을 쓴다.
-   · 원소폭발은 "에너지가 6 이하로 모자라면 잠깐(최대 2초) 기다렸다가" 쓴다.
+   · 원소폭발은 "에너지가 6 이하로 모자라거나 쿨타임이 2초 안에 끝나면 잠깐(최대 2초) 기다렸다가" 쓴다.
      gcsim은 조건을 직전 행동이 시작될 때 판정하기 때문에 이렇게 다시 확인해야 사람처럼 움직인다.
+   · 메인 딜러는 바로 다음 서포터의 원소폭발이 5초 안에 돌아오면 정해진 시간보다 최대 5초 더 친다.
    ===================================================================== */
 (function (root) {
   const Q = '#Q#';   // 원소폭발 (대기 포함) 자리표시
@@ -1431,20 +1432,21 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   const block = k => B[k] || {};
   const sub = (lines, k) => lines.map(l => l.split('$').join(k));
 
-  /* 원소폭발: 준비됐으면 사용. 에너지가 6 이하로 모자라면 최대 2초(6프레임×20) 기다린다.
-     쿨타임 때문에 못 쓰는 경우(에너지 가득)는 기다리지 않는다. */
+  const supportOf = (k, hex) => hex && block(k).supportHex || block(k).support || DEF_SUPPORT;
+  /* 원소폭발: 준비됐으면 사용. 에너지가 6 이하로 모자라거나 쿨타임이 2초 안에 끝나면 최대 2초(6프레임×20) 기다린다.
+     한 바퀴가 쿨타임보다 조금만 짧아도 그 차례를 건너뛰어, 원소폭발을 두 바퀴에 한 번만 쓰게 되기 때문이다 (각청·두린·니콜·실로닌: 한 바퀴 17.4초, 두린 18초).
+     에너지와 쿨타임이 다 됐는데도 못 쓰면(마비카의 투지처럼 자기 자원이 모자람) 기다리지 않는다. */
   function burstLines(k, v, after) {
     return [
       `let w${v} = 0;`,
-      `while .${k}.burst.ready == 0 && .${k}.energy >= .${k}.energymax - 6 && .${k}.energy < .${k}.energymax && w${v} < 20 { wait(6); w${v} = w${v} + 1; }`,
+      `while .${k}.burst.ready == 0 && .${k}.energy >= .${k}.energymax - 6 && .${k}.burst.cd < 120 && (.${k}.burst.cd > 0 || .${k}.energy < .${k}.energymax) && w${v} < 20 { wait(6); w${v} = w${v} + 1; }`,
       `if .${k}.burst.ready { ${k} burst${after ? ', ' + after : ''}; }`,
     ];
   }
   // 서포터 블록 안의 @ 는 메인 딜러 키로 바뀐다 (예: 오데트가 메인 딜러의 스킬 쿨타임을 보고 원소폭발을 쓸지 정함)
   // supportHex: 파티에 마도 캐릭터가 2명 이상이라 추가 효과가 켜질 때 쓰는 서포터 블록
   function supportLines(k, v, drv, hex) {
-    let lines = (hex && block(k).supportHex || block(k).support || DEF_SUPPORT).slice();
-    const out = [];
+    const lines = supportOf(k, hex), out = [];
     for (const l of lines) {
       if (l.startsWith(Q)) out.push(...burstLines(k, v, l.slice(Q.length)));
       else out.push(...sub([l], k).map(x => x.split('@').join(drv)));
@@ -1479,17 +1481,17 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 원소폭발 → 8초까지 낙하 → 원래 블록을 6초 줄여서: alhaitham +22/+21(+4)
     alhaitham: ['then', 'low', 'dash'],
   };
-  function xyLines(k, step, sec) {
-    const [mode, high, after, e = 1] = XYM[k], loop = (n, lines, more) => [`while f() - t < ${n}${more ? ` || (${XY} && f() - t < 780)` : ''} {`, ...lines.map(l => '  ' + l), '}'];
+  function xyLines(k, step, sec, late) {
+    const [mode, high, after, e = 1] = XYM[k], loop = (n, lines, more) => [`while f() - t < ${n}${more ? ` || (${XY} && f() - t < 780)` : ''}${late(n)} {`, ...lines.map(l => '  ' + l), '}'];
     const hit = [`$ jump;`, `if .airborne { $ ${high}_plunge[collision=rand()>0.5]; }`, `if ${XY} { $ ${after}; }`], n = Math.round(sec * 60), orig = m => block(k).reps ? step : ['let t = f();', ...loop(m, step)];
     if (mode === 'wrap') { const eq = l => /^if \.\$\.(burst|skill)\.ready/.test(l); return ['let t = f();', ...loop(n, [...step.filter(eq), `if ${XY} {`, ...hit.map(l => '  ' + l), '} else {', ...step.filter(l => !eq(l)).map(l => '  ' + l), '}'], true)]; }
     const plunge = m => ['  if .$.burst.ready { $ burst; }', '  let x = f();', `  while ${XY} && f() - x < ${m} {`, ...(e ? ['if .$.skill.ready { $ skill; }'] : []).concat(hit).map(l => '    ' + l), '  }'];
     return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
   }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec, swirl, xianyun, stay) {
+  function driverLines(k, fieldSec, swirl, xianyun, late) {
     const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
-    if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec));
+    if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec, late));
     const step = fix(raw);
     const reps = block(k).reps;
     if (reps) return [
@@ -1502,15 +1504,23 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const n = Math.round(fieldSec * 60);
     return [
       `let t = f();`,
-      `while f() - t < ${n}${stay ? ` || (${stay(300)} && f() - t < ${n + 300})` : ''} {`,
+      `while f() - t < ${n}${late(n)} {`,
       ...step.map(l => '  ' + l),
       `}`,
     ];
   }
 
   // stay가 있는 서포터(아나스타샤)로 바꾸기 바로 앞: 스스로 건 봉인이 곧 풀리면 앞 캐릭터가 조금 더 남는다.
-  //   메인 딜러가 앞이면 5초까지 더 치고, 서포터가 앞이면 3초까지 기다린다. 정해진 횟수만 치는 메인(reps)과 한운 낙하 공격 블록은 그대로.
+  //   메인 딜러가 앞이면 5초까지 더 치고(lateOf), 서포터가 앞이면 3초까지 기다린다.
   const stayOf = k => block(k).stay && (n => block(k).stay(n).split('$').join(k));
+
+  // 메인 딜러가 정해진 시간 뒤에 최대 5초 더 치는 조건: 바로 다음 서포터의 원소폭발이 5초 안에 돌아오거나, 봉인이 곧 풀릴 때(stay).
+  //   뒤쪽 서포터까지 보면 내려가는 파티가 많아서 바로 다음 한 명만 본다. 정해진 횟수만 치는 메인(reps)은 더 치지 않는다.
+  const lateOf = (k, hex) => {
+    const c = stayOf(k) ? [stayOf(k)(300)] : [];
+    if (supportOf(k, hex).some(l => l.startsWith(Q))) c.push(`.${k}.burst.cd > 0 && .${k}.burst.cd < 300 && .${k}.energy >= .${k}.energymax - 8`);
+    return n => c.length ? ` || (f() - t < ${n + 300} && (${c.map(x => `(${x})`).join(' || ')}))` : '';
+  };
 
   /* team: [{gc, driver?}], opt: {driverIdx, field}
      순서: 받은 team 순서대로 서포터 → 메인 딜러 (사이트는 서포터 순서 6가지를 짧게 계산해 가장 높은 것을 넘긴다) */
@@ -1526,7 +1536,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       supportLines(k, n, team[d].gc, hex).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
-    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun'), sup.length && stayOf(first)).forEach(l => L.push('  ' + l));
+    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun'), sup.length ? lateOf(first, hex) : () => '').forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
