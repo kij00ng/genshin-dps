@@ -419,7 +419,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       });
     }
     // 호두 0단계: KQM 설정은 대부분 1단계(혈매향 중 강공격 스태미나 없음) 기준으로 "강공격 → 대시"를 반복해 0단계는 스태미나가 바닥나
-    // 끝없이 기다린다 (예: 피슬·호두·수크로스·행추 292초 → 210초). 0단계 표준인 점프 캔슬로 바꾼다
+    // 끝없이 기다린다 (예: 피슬·호두·설탕·행추 292초 → 210초). 0단계 표준인 점프 캔슬로 바꾼다
     { const ht = members.find(m => m.gc === 'hutao'), kc = opt.kqBuildCons || {};
       if (ht && ht.cons < 1 && (kc.hutao || 0) >= 1)
         t = t.replace(/(^|[;{}\n]\s*)([a-z0-9_]+)(\s+[^;{}]*);/g, (all, pre, who, acts) =>
@@ -445,7 +445,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       const KW = /^(let|if|while|for|wait|return|options|target|energy|active)$/;
       const isBurst = a => /^burst(\[[^\]]*\])?$/.test(a);
       // 다시 시도 모드(opt.burstRetry): 건너뛴 원소폭발을 기억해 두고, 뒤의 행동 줄마다 그 원소폭발이 준비됐으면 먼저 쓴다
-      // (예: 시노·나히다·야란·종려 — 야란 원소폭발을 시도하는 순간 에너지가 조금 모자라 건너뛰면 사이클이 끝날 때까지
+      // (예: 사이노·나히다·야란·종려 — 야란 원소폭발을 시도하는 순간 에너지가 조금 모자라 건너뛰면 사이클이 끝날 때까지
       //  다시 안 써서 에너지가 가득 찬 채로 끝난다). 끼어드는 교체·원소폭발이 버프 순서를 흐트러뜨릴 수 있어 DPS 비교로만 고른다.
       const retryGcs = opt.burstRetry && !opt.burstWait ? [...new Set([...t.matchAll(ACT)]
         .filter(m => !KW.test(m[2]) && m[3].split(/\s*,\s*/).some(isBurst)).map(m => alias[m[2]] || m[2]))] : [];
@@ -3473,7 +3473,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const kqmRot = rotationOf(state).kind === 'kqm';
   // 나쁜 후보 빼기 (2026-12-10, 12-12 고침): 후보마다 지금 옵션 그대로 8회 계산해 높은 순으로 다시 맞추고, 그 값이 이미 다시 맞춘 값의
   // 10번째보다 6% 넘게 낮으면 원충·왕관만 간단히 맞춰 본다(FIT.probe). 그래도 4.5% 넘게 낮으면 거기까지만 맞춘 값을 쓴다.
-  // (간단히 맞춰 보지 않으면 원소폭발이 모자란 후보를 놓침: 클레·푸리나·로자리아·시안운의 시안운 무기에서 10위 안 9개)
+  // (간단히 맞춰 보지 않으면 원소폭발이 모자란 후보를 놓침: 클레·푸리나·로자리아·한운의 한운 무기에서 10위 안 9개)
   const PRUNE_K = 10, PRUNE_M = 0.06, PRUNE_Q = 0.045, PRUNE_FAR = 0.25, doneV = [];
   // 파티 에너지를 바꾸는 후보(페보니우스, 라이덴처럼 파티에 에너지를 주는 캐릭터)는 파티원 원충도 함께 맞춰야 해서 완전 맞춤으로
   const heavy = r => { const l = FIT.links(r.st.members[i]); return l.erGive || l.critE; };
