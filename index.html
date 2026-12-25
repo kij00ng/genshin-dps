@@ -1071,8 +1071,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     aratakiitto: {"step": ["if .$.burst.ready { $ attack, burst[prestack=1]; }", "if .$.skill.ready { $ skill; }", "$ attack:4, charge:5;"]},
     // KQM 과반: 원소폭발 중 2타 → 걷기 캔슬. +3.4% / +5.2%
     sangonomiyakokomi: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:2, walk;"]},
-    // KQM 과반: E → 원소폭발 → (4타·대시)×4. +3.7% / +16.9% / +6.6%
-    raidenshogun: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst, attack:4, dash, attack:4, dash, attack:4, dash, attack:4, dash; }", "$ attack;"]},
+    // 원소폭발이 2.5초 안에 돌아오면 평타로 기다렸다가 쓰고, 4타 세 번 → 5타를 치면 바로 교체. 아니면 1타만 치고 교체해서 서포터 차례를 빨리 돌림.
+    //   안 쓴 KQM 109파티 +2.3%(120초로는 +3.2%, 최저 -3%), 많이 쓰는 43파티 +1.6%. 5타 대신 4타로 끝내면 평균은 조금 높지만 베넷·야에 미코 파티가 -15%까지 떨어짐
+    raidenshogun: {"step": ["if .$.skill.ready { $ skill; }", "while !.$.burst.ready && .$.burst.cd < 150 && .$.energy >= .$.energymax { $ attack; }", "if .$.burst.ready { $ burst, attack:4, dash, attack:4, dash, attack:4, dash, attack:5; } else { $ attack; }"], "reps": 1},
     // E → 원소폭발 → 4타. +22.0% / +14.6%
     kaveh: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"]},
     // 특성: 달 변환 모드에서 4타째 추가 피해 → 4타 반복. +21.5% / +0.6%
