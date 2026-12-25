@@ -621,6 +621,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
 (function (root) {
   const Q = '#Q#';   // 원소폭발 (대기 포함) 자리표시
   const J = '#J#';   // 점프 뒤에 붙이는 자리표시: 파티에 바람 캐릭터가 있으면(별 확산 높이 뛰기) 낙하 공격, 없으면 빈칸
+  const P = '#P#';   // E 뒤에 붙이는 자리표시(바르카): 파티에 불·물·번개·얼음 캐릭터가 있으면 특수 E가 생기므로 ':2'(이어서 두 번), 없으면 빈칸
   // 서포터 블록: 줄 배열. Q = 대기 후 원소폭발
   const B = {
     // ---- 물 ----
@@ -1413,6 +1414,47 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     wanderer: {"step": ["if .$.skill.ready { $ attack, skill; let u = f(); while .$.skydweller-points > 3 && f() - u < 900 { if .$.normal < 3 { $ attack; } else if .$.mods.wanderer-a4 { $ dash; } else { $ charge; } } if .$.burst.ready { $ burst; } else { $ skill; } }", "if .$.burst.ready { $ burst; }", "$ attack;"], "field": 10},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
+  // ---- 운명의 자리에 따라 바뀌는 메인의 행동 순서 (2026-12-26, 엔진 v48) ----
+  //   돌파마다 가장 좋은 순서가 다른 메인은 블록 안에서 .$.cons로 가른다. 후보·파티·도구는 work/block-test/seq/, 결과 표는 docs/site/cons-cycle.md.
+  //   고르기 = 파티 6개(서포터 순서만 다시 고름), 확인 = 안 쓴 파티 14개(4돌은 6개 이상, 사이트처럼 서포터 순서·원소폭발·메인 시간을 파티마다 고름). 숫자는 확인에서 전 블록 대비 평균 %(최저).
+  const N_C = n => `if ${XY} || .status.ssw-airborne-buff { $ attack:${n}, charge, dash; } else { $ attack:${n}, charge, jump${J}; }`;
+  Object.entries({
+    // 차스카: 6돌은 빛나는 탄을 장전하면 다음 조준 사격이 곧바로 6발(3초마다)이라, 밤혼이 끝날 때까지 6발씩 조준 사격만. 6돌 +49.7(+29.7)
+    chasca: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; if .$.cons >= 6 { while .$.nightsoul.points > 10 { $ aim; } } else { $ aim:4, aim[bullets=4]; } }", "$ attack;"]},
+    // 라이오슬리: 6돌은 E 상태에서 평타 5타 → 강화된 강공격(두 번 나감), 상태가 끝나면 지금처럼 평타 3타 → 강공격. 6돌 +25.7(+8.8)
+    wriothesley: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }",
+      `if .$.cons >= 6 && .$.status.wriothesley-e { ${N_C(5)} } else { ${N_C(3)} }`]},
+    // 호두: 1돌부터 피안접무 중 강공격이 스태미나를 안 쓰므로 평타2 강공격 대시. 1돌 +11.1(+0.4) · 2돌 +9.8(-0.2) · 4돌 +9.9(-0.2) · 6돌 +11.3(-0.2)
+    hutao: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let t = f();",
+      "while f() - t < 490 { if .$.status.xianyun-airborne-buff { $ attack, charge, jump, low_plunge; } else if .status.ssw-airborne-buff { $ attack:3, charge, dash; } else if .$.cons >= 1 { $ attack:2, charge, dash; } else { $ attack:3, charge, jump" + J + "; } }",
+      "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 한운: E를 3단까지 뛰고 낙하(1단의 3배). 0~5돌은 평타1 강공격 점프, 6돌은 원소폭발 뒤 16초 동안 쿨타임 없는 E(8번)를 3단 낙하로 이어 쓰고 나머지는 평타. 0돌 +7.0(-2.0) · 1돌 +5.3(-2.6) · 2돌 +7.1(-6.1) · 4돌 +7.7(-0.1) · 6돌 +15.4(-3.3)
+    xianyun: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready || .$.status.xianyun-c6 { $ skill:3, high_plunge; }",
+      "if .$.cons < 6 { $ attack, charge, jump" + J + "; } else if !.$.status.xianyun-c6 { $ attack; }"]},
+    // 말라니: 6돌은 1돌의 추가 피해가 물기마다 붙으므로(5돌까지는 첫 물기만) 물기 3 → 4번. 2·4돌은 파티마다 갈려서 3번 그대로. 6돌 +8.5(-5.3)
+    mualani: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let m = 3; if .$.cons >= 6 { m = 4; }", "let b = 0;",
+      "while .$.nightsoul.state && b < m { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }",
+      "if .$.nightsoul.state { $ skill; }", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 자백: 1돌부터 E 직후 광휘가 가득 차므로 바로 특수 E, 그 뒤로는 2.75초 간격으로 준비되면 특수 E(다섯 번을 너무 빨리 다 쓰면 달 변환이 일찍 끝난다). 사이에는 원소폭발과 평타. 1돌 +13.8(-3.5) · 2돌 +14.7(-2.3) · 4돌 +4.4(-1.3) · 6돌 +18.2(-1.4)
+    zibai: {"step": ["while !.$.skill.ready && .$.skill.cd < 180 { $ attack; }",
+      "if .$.skill.ready { $ skill; let n = 0; let t = f(); while .$.status.zibai-skill { if .$.cons >= 1 { if .$.skill.ready && f() - t >= n * 165 { $ skill; n = n + 1; } else if .$.burst.ready { $ burst; } else { $ attack; } } else { if .$.burst.ready { $ burst; } $ attack:4; if .$.skill.ready { $ skill; } } } } else { $ attack:2; }"], "reps": 1},
+    // 바르카: E → (1돌부터 바로 준비되는 특수 E, 첫 번째 2배. 불·물·번개·얼음 동료가 있을 때만이라 P) → 평타를 이어 치다가 평타 2타 뒤 스태미나가 60 넘게 있으면 강공격.
+    //   6돌은 특수 E → 평타1 → 공짜 특수 강공격, 그 뒤로는 평타만(특수 E 쿨타임이 평타로 줄어듦). 특수 E에서 바로 강공격보다 평타1을 끼우는 쪽이 빠르다. 0돌 +5.2(-5.8) · 1돌 +2.6(-1.5) · 2돌 +2.3(-2.4) · 4돌 +3.6(-2.1) · 6돌 +18.5(+14.0)
+    varka: {"step": ["if .$.skill.ready { if .$.cons >= 1 && !.$.status.sturm-und-drang { $ skill" + P + "; } else { $ skill; } if .$.cons >= 6 { $ attack, charge; } }",
+      "if .$.cons < 6 && .$.normal == 3 && .stam > 60 { $ charge; } else { $ attack; }"]},
+    // 모나: 6돌은 E → 원소폭발 → 평타1 강공격(강공격이 강해짐, 스태미나가 모자라면 평타2). 6돌 +8.6(+0.8)
+    mona: {"step": ["if .$.cons >= 6 && .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "if .$.cons >= 6 && .stam > 60 { $ attack, charge; } else if .$.cons >= 6 { $ attack:2; } else { $ attack; }"]},
+    // 이파: E로 밤혼에 들어가 원소폭발을 쓰고, 밤혼이 끝날 때까지 강공격(사격)만 한 뒤 교체. 0돌 +14.4(-1.9) · 1돌 +14.5(-2.8) · 2돌 +15.0(-2.6) · 4돌 +11.7(-2.2) · 6돌 +12.6(-2.7)
+    ifa: {"step": ["while !.$.skill.ready && .$.skill.cd < 180 { $ attack; }",
+      "if .$.skill.ready { $ skill; if .$.burst.ready { $ burst; } while .$.nightsoul.points > 1 { $ charge; } } else { $ attack:3; }", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 치오리: E 두 번 → 원소폭발 → 평타를 끊지 않고 이어 침. 6돌은 E → 평타(E 쿨타임이 12초 줄어듦). 0돌 +2.4(-1.1) · 2돌 +2.8(-0.3) · 4돌 +1.6(+0.7) · 6돌 +4.2(-6.0)
+    chiori: {"step": ["if .$.skill.ready { if .$.cons >= 6 { $ skill, attack; } else { $ skill:2; } }", "if .$.burst.ready { $ burst; }", "$ attack;"]},
+    // 린네아: E를 5번 이어 눌러 루미가 크게 한 번 내려치게 하고 대시로 끊음. 근처에 달빛 조각이 있으면(달 결정이 일어나는 파티) 조준 사격, 없으면 평타. 0돌 +21.1(-2.2) · 1돌 +21.2(+1.4) · 2돌 +41.9(-6.8) · 4돌 +32.2(-4.4) · 6돌 +63.1(-5.6)
+    linnea: {"step": ["if .$.skill.ready { $ skill:5, dash; }", "if .$.burst.ready { $ burst; }", "if .construct.count.lunar_crystallize > 0 { $ aim[weakspot=1]; } else { $ attack; }"]},
+    // 데히야: 원소폭발 뒤 평타 10 → 7번. 6돌은 치명타마다 원소폭발이 늘어나므로 10번 그대로. 0돌 +5.4(+0.0) · 2돌 +4.6(+0.0) · 4돌 +4.6(-2.1)
+    dehya: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { if .$.cons >= 6 { $ burst, attack:10; } else { $ burst, attack:7; } }", "if .$.skill.ready { $ skill; }", "$ attack;"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
   //   KQM DB에서 그 캐릭터가 서포터로 들어간 파티(메인 딜러 = KQM 로테이션에서 필드에 가장 오래 있는 캐릭터)마다 KQM 로테이션과 설정을
   //   그대로 쓰고, 그 서포터의 원소폭발(대기 후 원소폭발, 원소폭발 에너지를 기다리는 평타 포함)만 뺀 것과 비교했다.
@@ -1496,8 +1538,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
   }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec, swirl, xianyun, late, reps) {
-    const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
+  function driverLines(k, fieldSec, put, xianyun, late, reps) {
+    const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(put);
     if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec, late));
     const step = fix(raw);
     if (reps) return [
@@ -1544,7 +1586,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       supportLines(k, n, main, hex, opt.flip).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || main} (메인 딜러, ${counts ? reps + '회 반복' : field + '초'})`);
-    driverLines(main, field, gcs.some(isAnemo), gcs.includes('xianyun'), sup.length ? lateOf(first, hex, opt.flip) : () => '', reps).forEach(l => L.push('  ' + l));
+    const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '');
+    driverLines(main, field, put, gcs.includes('xianyun'), sup.length ? lateOf(first, hex, opt.flip) : () => '', reps).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
@@ -1556,7 +1599,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   }
   // 마도 캐릭터 (엔진 internal/characters의 IsHexerei). 새 마도 캐릭터가 나오면 추가
   const HEXEREI = ['albedo', 'durin', 'fischl', 'klee', 'lohen', 'mona', 'nicole', 'prune', 'razor', 'sucrose', 'varka', 'venti'];
-  const isAnemo = k => typeof DATA3 !== 'undefined' && DATA3.chars.some(c => c.gc === k && c.ele === 'anemo');
+  const hasEle = (gcs, ...ele) => typeof DATA3 !== 'undefined' && DATA3.chars.some(c => gcs.includes(c.gc) && ele.includes(c.ele));
   const isHex = gcs => gcs.filter(k => HEXEREI.includes(k)).length >= 2;
   const defaultField = k => block(k).field || 12;
   // 시간이 아니라 횟수로 치는 메인인지. 한운 파티에서 낙하 공격으로 치는 메인(XYM)은 first만 원래 블록의 횟수를 쓴다
