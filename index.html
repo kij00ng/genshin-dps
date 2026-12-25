@@ -612,7 +612,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
    로테이션 자동 조립
    · 캐릭터마다 "서포터로 들어왔을 때 하는 일"(support)과
      "메인 딜러로 필드에 있을 때 한 동작"(step)을 gcsl 조각으로 정의한다.  $ = 캐릭터 이름
-   · 파티 순서대로 서포터 블록을 돌리고, 메인 딜러가 정해진 시간 동안 step을 반복한다.
+   · 정해진 순서대로 서포터 블록을 돌리고(순서는 사이트가 계산해서 고름), 메인 딜러가 정해진 시간 동안 step을 반복한다.
    · 정의가 없는 캐릭터는 기본 블록(스킬 → 원소폭발 / 원소폭발·스킬·일반 공격)을 쓴다.
    · 원소폭발은 "에너지가 6 이하로 모자라면 잠깐(최대 2초) 기다렸다가" 쓴다.
      gcsim은 조건을 직전 행동이 시작될 때 판정하기 때문에 이렇게 다시 확인해야 사람처럼 움직인다.
@@ -1260,7 +1260,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     ifa: {"support": ["if .$.skill.ready { $ skill, charge; }", "#Q#", "if .$.nightsoul.state { $ skill; }"]},
     // 미탸 (2026-12-01): E를 다시 쓰면 기존 안정 융합로가 들고 있던 비콘을 모두 터뜨린다(인게임 18.8만·22.2만 한 방).
     //   산드로네가 원소폭발을 못 쓰는 사이클(원충이 낮으면 정상)은 E 쿨타임(18초)보다 짧아 E가 두 사이클에 한 번만 나가던 것을,
-    //   E가 돌아올 때까지 기다려 매 사이클 쓰게 한다(사용자 지정). 서포터는 파티 칸 순서대로 도는데, 미탸 칸이 오데트보다 앞일 때(사용자 영상 순서)
+    //   E가 돌아올 때까지 기다려 매 사이클 쓰게 한다(사용자 지정). 미탸가 오데트보다 앞인 순서(사용자 영상 순서)일 때
     //   산드로네·보댜니차·오데트 +6.6%, 산드로네·발레리·오데트 +1.3%, 발레리·푸리나·오데트 +19.6%, 발레리·야에·오데트 +1.9%
     mitya: {"support": ["while .$.skill.ready == 0 { wait(6); }", "$ skill;"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
@@ -1300,10 +1300,16 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
         "while .$.anchor && f() - t < 660 {", "  if .$.burst.ready && .$.cleaner && !.$.purge { $ burst; }", "  if .$.purge { $ skill; } else { $ attack; }", "}"], "reps": 1},
     // 아나스타샤 서포터: 봉인이 풀려 「개선」이 준비됐으면 교체만 해도 나간다 → 짧게 E(「자애」의 가호·창백한 별의 왕관) → 원소폭발(신세계). 나가면 스스로 봉인되고,
     //   봉인 중에는 건너뛴다. v42(짧은 E → 교체 60프레임)에서 원소폭발 먼저 -2.9%, 원소폭발이 없는 차례에 E 아끼기 -1.1%, 왕관이 남았을 때 E 아끼기 -2.3% (8파티 평균)라서 순서는 그대로 둠.
+    //   stay (2026-12-25, 엔진 v48): 「개선」은 신세계 뒤 26초 안에 돌아와야 나간다. 봉인은 길면 16~17초 가는데 한 바퀴가 그보다 조금 짧은 파티는 봉인이 1~3초 남은 채 차례가 와서
+    //   한 바퀴를 통째로 건너뛰었다(엠버·베넷·로자리아 파티: 신세계가 약 31초에 한 번, 「개선」 0번 → 약 19초에 한 번, 바퀴마다). 그래서 봉인이 곧 풀릴 때만 바로 앞 캐릭터가 조금 더 남는다(assemble의 stayOf). n = 더 남는 프레임,
+    //   190 = 봉인이 저절로 풀릴 때 남아 있는 신세계 시간. 고를 때 쓴 57파티 +2.6%(최저 -1.6%), 새 120파티 +1.9%(최저 -2.4%, 1% 넘게 오름 40·내림 4), 1·2·6돌도 비슷함.
+    //   다른 후보: 다른 파티원 차례에 잠깐 들러 「개선」만 쓰기 -0.7~+0.4%, 아나스타샤가 첫 서포터가 아닐 때도 메인이 더 치기 +1.9~2.5%(최저 -3.6%), 꾹 E → 원소폭발 → E로 풀기 -24%.
     // 아나스타샤 메인: 꾹 E(「영광」의 가호, 창 일반 공격) → 원소폭발(다른 파티원 봉인) → 창 일반 공격 → 「섬멸」 2번, 사이마다 평타 3타. 필드 12초.
     //   원소폭발을 쓴 뒤에는 12초가 지나도 봉인이 풀리고 섬멸 2번을 쓸 때까지 남는다. 동작이 긴 섬멸 3은 시간이 남았을 때만 쓴다 (영상의 숙련자들도 섬멸 2까지만 씀).
     //   v42에서 섬멸 3번을 잇달아 다 쓰던 블록보다 고를 때 쓴 8파티 +1.9%(최저 -1.4%), 안 쓴 22파티 +1.9%(최저 -3.2%). 섬멸 3을 아예 빼면 +0.4%, 11초는 +0.0%.
+    //   v48에서 14가지(평타 2·3·4타마다 대시, 원소폭발 전에 평타 3타, 섬멸 2번·3번, 필드 10~13초)를 12파티에서 다시 비교했지만 모두 평균 -0.4~-2.7%라 그대로 둠. 봉인은 약 3초 만에 깨지고, E는 바퀴마다 쓴다.
     anastasya: {"support": ["if .$.triumph { $ swap; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
+      "stay": n => `.$.selfsealed && .$.status.anastasya-new-world < ${190 + n}`,
       "step": ["if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
         "if .$.burst.ready && .$.honor { $ burst, attack; let n = 0; while .$.honor && (.$.sealed || (.$.doom && n < 2)) { if .$.doom && n < 2 { $ skill, attack:2; n = n + 1; } $ attack; } }",
         "if .$.honor && .$.doom { $ skill; }", "$ attack;"], "field": 12},
@@ -1481,7 +1487,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
   }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec, swirl, xianyun) {
+  function driverLines(k, fieldSec, swirl, xianyun, stay) {
     const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
     if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec));
     const step = fix(raw);
@@ -1493,27 +1499,34 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       `  i = i + 1;`,
       `}`,
     ];
+    const n = Math.round(fieldSec * 60);
     return [
       `let t = f();`,
-      `while f() - t < ${Math.round(fieldSec * 60)} {`,
+      `while f() - t < ${n}${stay ? ` || (${stay(300)} && f() - t < ${n + 300})` : ''} {`,
       ...step.map(l => '  ' + l),
       `}`,
     ];
   }
 
+  // stay가 있는 서포터(아나스타샤)로 바꾸기 바로 앞: 스스로 건 봉인이 곧 풀리면 앞 캐릭터가 조금 더 남는다.
+  //   메인 딜러가 앞이면 5초까지 더 치고, 서포터가 앞이면 3초까지 기다린다. 정해진 횟수만 치는 메인(reps)과 한운 낙하 공격 블록은 그대로.
+  const stayOf = k => block(k).stay && (n => block(k).stay(n).split('$').join(k));
+
   /* team: [{gc, driver?}], opt: {driverIdx, field}
-     순서: 파티 칸 순서대로 서포터 → 메인 딜러 */
+     순서: 받은 team 순서대로 서포터 → 메인 딜러 (사이트는 서포터 순서 6가지를 짧게 계산해 가장 높은 것을 넘긴다) */
   function assemble(team, opt) {
     const d = opt.driverIdx;
     const sup = team.map((m, i) => i).filter(i => i !== d);
     const first = team[sup.length ? sup[0] : d].gc;
     const L = [`active ${first};`, 'while 1 {'], hex = team.filter(m => HEXEREI.includes(m.gc)).length >= 2;
     sup.forEach((i, n) => {
-      L.push(`  # ${team[i].ko || team[i].gc}`);
-      supportLines(team[i].gc, n, team[d].gc, hex).forEach(l => L.push('  ' + l));
+      const k = team[i].gc, stay = n && stayOf(k);
+      L.push(`  # ${team[i].ko || k}`);
+      if (stay) L.push(`  while ${stay(180)} { wait(6); }`);
+      supportLines(k, n, team[d].gc, hex).forEach(l => L.push('  ' + l));
     });
     L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
-    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun')).forEach(l => L.push('  ' + l));
+    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun'), sup.length && stayOf(first)).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
