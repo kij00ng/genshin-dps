@@ -1432,7 +1432,14 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   const block = k => B[k] || {};
   const sub = (lines, k) => lines.map(l => l.split('$').join(k));
 
-  const supportOf = (k, hex) => hex && block(k).supportHex || block(k).support || DEF_SUPPORT;
+  /* 파티마다 사이트가 짧게 계산해 정하는 것 (2026-12-26): 서포터 순서(team의 차례), 서포터마다 원소폭발을 쓸지(flip), 메인 딜러의 시간(time).
+     아래 블록은 "대체로 좋은" 기본값이고, 파티에 따라 반대가 나은 서포터가 있다 (라우마·나히다는 빼는 게, 야에 미코·실로닌은 쓰는 게 나은 파티가 있음).
+     flip: 원소폭발을 블록과 반대로 할 서포터 목록. 쓰던 서포터는 원소폭발 줄을 빼고, 안 쓰던 서포터는 supportQ(없으면 블록 맨 뒤에 원소폭발)를 쓴다 */
+  const isQ = l => l.startsWith(Q);
+  const supportOf = (k, hex, flip) => { const ls = hex && block(k).supportHex || block(k).support || DEF_SUPPORT;
+    return !flip || !flip.includes(k) ? ls : ls.some(isQ) ? ls.filter(l => !isQ(l)) : block(k).supportQ || [...ls, Q]; };
+  // 반대로 할 수 있는 서포터: 원소폭발만 하는 블록(방랑자)과, 원소폭발을 조건에 맞춰 직접 쓰는 블록(오데트·피슬)은 뺀다
+  const canFlip = (k, hex) => { const ls = supportOf(k, hex); return ls.some(isQ) ? !ls.every(isQ) : !ls.some(l => /\bburst\b/.test(l.replace(/\.\$\.burst/g, ''))); };
   /* 원소폭발: 준비됐으면 사용. 에너지가 6 이하로 모자라거나 쿨타임이 2초 안에 끝나면 최대 2초(6프레임×20) 기다린다.
      한 바퀴가 쿨타임보다 조금만 짧아도 그 차례를 건너뛰어, 원소폭발을 두 바퀴에 한 번만 쓰게 되기 때문이다 (각청·두린·니콜·실로닌: 한 바퀴 17.4초, 두린 18초).
      에너지와 쿨타임이 다 됐는데도 못 쓰면(마비카의 투지처럼 자기 자원이 모자람) 기다리지 않는다. */
@@ -1445,10 +1452,10 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   }
   // 서포터 블록 안의 @ 는 메인 딜러 키로 바뀐다 (예: 오데트가 메인 딜러의 스킬 쿨타임을 보고 원소폭발을 쓸지 정함)
   // supportHex: 파티에 마도 캐릭터가 2명 이상이라 추가 효과가 켜질 때 쓰는 서포터 블록
-  function supportLines(k, v, drv, hex) {
-    const lines = supportOf(k, hex), out = [];
+  function supportLines(k, v, drv, hex, flip) {
+    const lines = supportOf(k, hex, flip), out = [];
     for (const l of lines) {
-      if (l.startsWith(Q)) out.push(...burstLines(k, v, l.slice(Q.length)));
+      if (isQ(l)) out.push(...burstLines(k, v, l.slice(Q.length)));
       else out.push(...sub([l], k).map(x => x.split('@').join(drv)));
     }
     return out;
@@ -1489,11 +1496,10 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
   }
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
-  function driverLines(k, fieldSec, swirl, xianyun, late) {
+  function driverLines(k, fieldSec, swirl, xianyun, late, reps) {
     const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(l => l.split(J).join(swirl ? ', high_plunge:2' : ''));
     if (xianyun && XYM[k]) return fix(xyLines(k, raw, fieldSec, late));
     const step = fix(raw);
-    const reps = block(k).reps;
     if (reps) return [
       `let i = 0;`,
       `while i < ${reps} {`,
@@ -1516,27 +1522,29 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
 
   // 메인 딜러가 정해진 시간 뒤에 최대 5초 더 치는 조건: 바로 다음 서포터의 원소폭발이 5초 안에 돌아오거나, 봉인이 곧 풀릴 때(stay).
   //   뒤쪽 서포터까지 보면 내려가는 파티가 많아서 바로 다음 한 명만 본다. 정해진 횟수만 치는 메인(reps)은 더 치지 않는다.
-  const lateOf = (k, hex) => {
+  const lateOf = (k, hex, flip) => {
     const c = stayOf(k) ? [stayOf(k)(300)] : [];
-    if (supportOf(k, hex).some(l => l.startsWith(Q))) c.push(`.${k}.burst.cd > 0 && .${k}.burst.cd < 300 && .${k}.energy >= .${k}.energymax - 8`);
+    if (supportOf(k, hex, flip).some(isQ)) c.push(`.${k}.burst.cd > 0 && .${k}.burst.cd < 300 && .${k}.energy >= .${k}.energymax - 8`);
     return n => c.length ? ` || (f() - t < ${n + 300} && (${c.map(x => `(${x})`).join(' || ')}))` : '';
   };
 
-  /* team: [{gc, driver?}], opt: {driverIdx, field}
-     순서: 받은 team 순서대로 서포터 → 메인 딜러 (사이트는 서포터 순서 6가지를 짧게 계산해 가장 높은 것을 넘긴다) */
+  /* team: [{gc, driver?}], opt: {driverIdx, field, flip, time}
+     순서: 받은 team 순서대로 서포터 → 메인 딜러. flip과 time은 위의 "파티마다 정하는 것".
+     time: 메인 딜러가 머무는 시간(초), 횟수로 치는 메인(reps)이면 횟수. 없으면 블록 기본값 */
   function assemble(team, opt) {
     const d = opt.driverIdx;
     const sup = team.map((m, i) => i).filter(i => i !== d);
     const first = team[sup.length ? sup[0] : d].gc;
-    const L = [`active ${first};`, 'while 1 {'], hex = team.filter(m => HEXEREI.includes(m.gc)).length >= 2;
+    const main = team[d].gc, gcs = team.map(m => m.gc), hex = isHex(gcs), L = [`active ${first};`, 'while 1 {'];
+    const counts = byCount(main, gcs), reps = counts ? opt.time || block(main).reps : 0, field = !counts && opt.time || opt.field;
     sup.forEach((i, n) => {
       const k = team[i].gc, stay = n && stayOf(k);
       L.push(`  # ${team[i].ko || k}`);
       if (stay) L.push(`  while ${stay(180)} { wait(6); }`);
-      supportLines(k, n, team[d].gc, hex).forEach(l => L.push('  ' + l));
+      supportLines(k, n, main, hex, opt.flip).forEach(l => L.push('  ' + l));
     });
-    L.push(`  # ${team[d].ko || team[d].gc} (메인 딜러, ${block(team[d].gc).reps ? block(team[d].gc).reps + '회 반복' : opt.field + '초'})`);
-    driverLines(team[d].gc, opt.field, team.some(m => isAnemo(m.gc)), team.some(m => m.gc === 'xianyun'), sup.length ? lateOf(first, hex) : () => '').forEach(l => L.push('  ' + l));
+    L.push(`  # ${team[d].ko || main} (메인 딜러, ${counts ? reps + '회 반복' : field + '초'})`);
+    driverLines(main, field, gcs.some(isAnemo), gcs.includes('xianyun'), sup.length ? lateOf(first, hex, opt.flip) : () => '', reps).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
   }
@@ -1549,10 +1557,20 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   // 마도 캐릭터 (엔진 internal/characters의 IsHexerei). 새 마도 캐릭터가 나오면 추가
   const HEXEREI = ['albedo', 'durin', 'fischl', 'klee', 'lohen', 'mona', 'nicole', 'prune', 'razor', 'sucrose', 'varka', 'venti'];
   const isAnemo = k => typeof DATA3 !== 'undefined' && DATA3.chars.some(c => c.gc === k && c.ele === 'anemo');
+  const isHex = gcs => gcs.filter(k => HEXEREI.includes(k)).length >= 2;
   const defaultField = k => block(k).field || 12;
+  // 시간이 아니라 횟수로 치는 메인인지. 한운 파티에서 낙하 공격으로 치는 메인(XYM)은 first만 원래 블록의 횟수를 쓴다
+  const plunges = (k, gcs) => !!XYM[k] && gcs.includes('xianyun');
+  const byCount = (k, gcs) => !!block(k).reps && (!plunges(k, gcs) || XYM[k][0] === 'first');
+  // 이 파티에서 비교해 볼 것: 원소폭발을 반대로 할 수 있는 서포터(flip)와 메인 딜러의 시간 또는 횟수(time, 기본값은 빼고)
+  function options(main, sup) {
+    const gcs = [main, ...sup], n = block(main).reps, f = defaultField(main), hex = isHex(gcs);
+    return { flip: sup.filter(k => canFlip(k, hex)), time: !byCount(main, gcs) ? [0.6, 0.8, 1.25, 1.5].map(x => Math.round(f * x * 2) / 2)
+      : plunges(main, gcs) ? [] : [n - 1, n + 1, n + 2].filter(x => x > 0) };
+  }
   const hasBlock = (k, role) => !!(role === 'driver' ? block(k).step : block(k).support);
 
-  const API = { assemble, suggestOrder, defaultField, hasBlock, BLOCKS: B };
+  const API = { assemble, suggestOrder, defaultField, hasBlock, options, BLOCKS: B };
   if (typeof module !== 'undefined') module.exports = API;
   root.ROT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
