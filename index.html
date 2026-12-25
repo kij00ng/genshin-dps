@@ -1368,6 +1368,10 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     venti: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready {", "$ burst;", "if .$.skill.ready { $ skill; }", "let a = .$.status.venti-stromeye;", "$ attack:2;", "if .$.status.venti-stromeye > a { while .$.status.venti-stromeye { if .$.skill.ready { $ skill; } $ attack; } }", "if .$.skill.ready { $ skill; }", "} else { $ attack; }"], "reps": 1, "support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }"], "supportHex": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "if .$.status.venti-stromeye { $ attack:2; }"]},
     // 레이저: 원소폭발 → 평타 → 돌아온 E → 대시. 원소폭발 중에는 E 대시 뒤에 바로 평타 묶음. 필드 14 → 15초. +4.1%(-3%), 2돌 +3.4%, 6돌 +4.0%. 14초는 0%, 16초는 -2%.
     razor: {"step": ["if .$.skill.ready { $ skill, dash; if !.$.mods.razor-q { $ attack; } }", "if .$.burst.ready { $ burst, attack; if .$.skill.ready { $ skill, dash; } }", "$ attack:3, dash;"], "field": 15},
+    // 방랑자: E 앞에 평타 1번. 떠 있는 동안 평타 1번마다 강공격을 섞던 것을 평타 2번 → 강공격(4돌파 특성이 켜졌으면 대신 대시)으로.
+    //   안 쓴 59파티 +14.2%(+1%, 내린 파티 없음), 120초 +14.1%, 2돌 +14.6%, 6돌 +25.3%. KQM 32파티 대비 중앙값 82% → 93%.
+    //   평타 3번 → 대시는 +3%, 대시를 바로 쓰면 +7%. 필드 8~12초, E를 끝낼 때의 낙하, 원소폭발 뒤 평타는 모두 1% 안쪽 차이라 그대로 둠.
+    wanderer: {"step": ["if .$.skill.ready { $ attack, skill; let u = f(); while .$.skydweller-points > 3 && f() - u < 900 { if .$.normal < 3 { $ attack; } else if .$.mods.wanderer-a4 { $ dash; } else { $ charge; } } if .$.burst.ready { $ burst; } else { $ skill; } }", "if .$.burst.ready { $ burst; }", "$ attack;"], "field": 10},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
