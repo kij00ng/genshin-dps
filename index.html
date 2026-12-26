@@ -1482,7 +1482,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 바르카: 1돌부터 E를 쓰면 특수 E가 바로 준비되고, 6돌은 한 번 더 쓴다. 0돌 +0.1(-1.8) · 1돌 +13.6(+0.0) · 6돌 +29.5(+0.0)
     varka: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "if .$.skill.ready { $ skill; }"]},
     // 바레사: E가 두 번 쌓이고, 낙하 공격으로 밤혼이 차면 또 생긴다. 0돌 +33.6(+6.2) · 2돌 +26.9(+4.1) · 6돌 +31.0(+10.2)
-    varesa: {"support": ["while .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }"], "supportQ": ["if .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }", Q, "while .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }"]},
+    varesa: {"support": ["while .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }"]},
     // 자백: 달 변환 모드에서 E를 다시 쓴다. 사이의 평타는 E가 다시 찰 시간. 0돌 +13.6(-2.7) · 1돌 +39.6(+12.9) · 6돌 +83.6(+27.8)
     zibai: {"support": ["if .$.skill.ready { $ skill; }", "if .$.skill.ready { $ skill; }", "$ attack:2;", Q, "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }"]},
     // 베스나: 1돌부터. E로 변신한 뒤 바람검(E)을 쓸 수 있으면 쓴다. 1돌 +15.2(-9.5) · 2돌 +20.0(-7.3) · 4돌 +28.7(-5.9) · 6돌 +31.9(-5.9)
@@ -1491,6 +1491,65 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     clorinde: {"support": ["if .$.skill.ready { $ skill; }", Q, "while .$.status.clorinde-night-watch { if .$.bolratio >= 1 { $ skill; } else { $ attack; } }"]},
     // 벤티: 2돌부터 원소폭발 뒤에 E가 돌아온다. E 뒤 바로 교체하면 98프레임, 대시하면 42프레임. 2돌 +4.4(-2.2) · 6돌 +3.7(-3.2)
     venti: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill, dash; }"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
+  // ---- 딜러가 서포터 칸에 있을 때: 다른 묶음 (2026-12-26, 엔진 v48) ----
+  //   서포터 칸의 딜러는 E를 켜고 바로 나갔는데, E 상태가 끝날 때까지 치는 편이 훨씬 나은 파티가 많다. 어느 쪽이 나은지는 파티마다 다르므로
+  //   (메인이 훨씬 강하거나 버프가 짧으면 바로 나가는 편이 낫다) 묶음을 둘 두고 사이트가 파티마다 짧게 계산해 고른다.
+  //   support가 기본, supportAlt가 다른 묶음. 아래에 supportAlt만 있으면 기본은 위에서 정한 그대로다. supportAlt가 있으면 원소폭발만 반대로 하는 것은 비교하지 않는다.
+  //   130명을 0돌·6돌로 훑어 고르고, 안 쓴 파티 18개로 확인했다(사이트처럼 서포터 순서·묶음·메인 시간을 고름).
+  //   숫자는 전 블록 대비 평균 %(최저). 도구·파티·결과는 work/block-test/seq/, 떨어진 것은 docs/site/cons-cycle.md.
+  Object.entries({
+    // 방랑자: 떠 있는 동안 메인처럼 치고 떨어지기 직전에 원소폭발. 0돌 +10.7(+0.0) · 6돌 +48.1(+0.0)
+    wanderer: {"supportAlt": ["if .$.skill.ready { $ attack, skill; }", "let $u = f();", "while .$.skydweller-points > 3 && f() - $u < 900 { if .$.normal < 3 { $ attack; } else if .$.mods.wanderer-a4 { $ dash; } else { $ charge; } }", "if .$.burst.ready { $ burst; } else if .$.skydweller-points > 0 { $ skill; }", Q]},
+    // 말라니: 물기 2번(6돌 4번) → E로 밤혼을 끝냄 → 원소폭발. 0돌 +4.9(+0.0) · 6돌 +24.3(+0.0)
+    mualani: {"supportAlt": ["if .$.skill.ready {", "  $ skill;", "  let h = 2; if .$.cons >= 6 { h = 4; }", "  let b = 0;", "  while .$.nightsoul.state && b < h { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }", "  if .$.nightsoul.state { $ skill; }", "}", Q]},
+    // 키니치: 기본이 E 뒤 2타(원소폭발 없음), 다른 묶음은 밤혼이 끝날 때까지 치고 원소폭발. 0돌 +23.7(-0.9) · 6돌 +112.1(+46.1)
+    kinich: {"support": ["if .$.skill.ready { $ skill; }", "$ attack:2;"], "supportAlt": ["if .$.skill.ready {", "  $ skill;", "  while .$.nightsoul.state { if .$.nightsoul.points >= 20 { $ skill[hold=1]; } else { $ attack; } }", "}", Q]},
+    // 바르카: 원소폭발 뒤 E 상태가 끝날 때까지 메인처럼 침. 0돌 +16.7(-5.6) · 6돌 +40.6(-6.4)
+    varka: {"supportAlt": ["if .$.skill.ready { $ skill; }", Q, "while .$.status.sturm-und-drang {", "  if .$.skill.ready { if .$.cons >= 1 && !.$.status.sturm-und-drang { $ skill" + P + "; } else { $ skill; } if .$.cons >= 6 { $ attack, charge; } }", "  if .$.cons < 6 && .$.normal == 3 && .stam > 60 { $ charge; } else { $ attack; }", "}"]},
+    // 베스나: 3단계 바람검을 다 쓸 때까지 메인처럼 침. 0돌 +11.1(+0.0) · 6돌 +15.1(+0.0)
+    vesna: {"supportAlt": ["if .$.skill.ready { $ skill; }", "while .$.lv3_left > 0 { if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }"]},
+    // 마비카: 원소폭발 → 홀드 E → 밤혼 상태로 강공격(최대 6초). 0돌 +2.5(+0.0) · 6돌 +22.8(+0.0)
+    mavuika: {"supportAlt": [Q, "if .$.skill.ready { $ skill[hold=1]; }", "let $u = f();", "while f() - $u < 360 && .$.nightsoul.state {", "  $ charge:2, dash;", "}"]},
+    // 느비예트: 물방울이 있는 동안 강공격을 이어 침(원소폭발과 E로 물방울을 만듦). 0돌 +3.6(-8.0) · 6돌 +6.9(-9.4)
+    neuvillette: {"supportAlt": ["if .$.cons >= 6 {", "  if .$.skill.ready { $ skill; }", Q, "  $ charge;", "} else {", Q, "  if .$.skill.ready { $ skill; }", "  $ charge;", "  while .$.droplets >= 1 { $ charge; }", "  if .$.skill.ready { $ skill; }", "}"]},
+    // 바레사: 14초 동안 메인처럼 낙하 공격을 이어 감. 0돌 +3.6(+0.0) · 6돌 +42.4(+28.8)
+    varesa: {"supportAlt": ["let $u = f();", "while f() - $u < 840 {", "  if .$.skill.ready { $ skill, attack, high_plunge[collision=1]; } else if .$.status.xianyun-airborne-buff { $ jump; if .airborne { $ high_plunge[collision=1]; } } else { $ charge, high_plunge[collision=1]; }", "  if .$.burst.ready { $ burst; }", "}"]},
+    // 아를레키노: 표식을 강공격으로 거두고 생명의 계약이 30%로 떨어질 때까지 친 뒤 E로 다시 표식. 0돌 +25.9(+0.0) · 6돌 +57.8(+17.2)
+    arlecchino: {"supportAlt": ["if .tags.t0.directive { $ charge; }", "while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; }", "if .$.skill.ready { $ skill; }", "if .tags.t0.directive == 2 { $ charge; while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; } }"]},
+    // 호두: E 상태 동안 강공격을 이어 치고 원소폭발. 0돌 +18.9(-1.9) · 6돌 +39.3(+0.0)
+    hutao: {"supportAlt": ["if .$.skill.ready {", "  $ skill;", "  let t = f();", "  while f() - t < 490 { if .$.status.xianyun-airborne-buff { $ attack, charge, jump, low_plunge; } else if .status.ssw-airborne-buff { $ attack:3, charge, dash; } else if .$.cons >= 1 { $ attack:2, charge, dash; } else { $ attack:3, charge, jump" + J + "; } }", "}", Q]},
+    // 요이미야: E 상태 동안 5타를 3번 치고 원소폭발. 0돌 +4.3(-3.7) · 6돌 +15.8(-0.3)
+    yoimiya: {"supportAlt": ["if .$.skill.ready { $ skill, attack:5, dash, attack:5, dash, attack:5, dash, attack; }", Q]},
+    // 스커크: 원소폭발 → E 뒤 5타 → 2타+강공격 → 5타. 0돌 +4.4(+0.0) · 6돌 +0.8(+0.0)
+    skirk: {"supportAlt": [Q, "if .$.skill.ready { $ skill, attack:5, dash, attack:2, charge, dash, attack:5; }"]},
+    // 산드로네: 기본이 E+강공격 4번(6돌 3번)에 원소폭발, 다른 묶음은 E와 원소폭발만. 0돌 +17.8(-4.2) · 6돌 +60.4(-8.6)
+    sandrone: {"support": ["if .$.skill.ready { if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; } }", Q, "if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.cons < 6 { if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; } }"], "supportAlt": ["if .$.skill.ready { $ skill; }", Q]},
+    // 리니: 기본이 E 뒤 약점 조준 사격 5번(원소폭발 없음), 다른 묶음은 E 뒤 조준 사격 1번. 0돌 +13.2(-4.8) · 6돌 +41.1(+6.7)
+    lyney: {"support": ["if .$.skill.ready { $ skill; }", "$ aim[weakspot=1]:5;"], "supportAlt": ["if .$.skill.ready { $ skill; }", "$ aim;"]},
+    // 네페르: 기본이 E 뒤 강공격 1번, 다른 묶음은 3번. 0돌 +5.5(-3.9) · 6돌 +17.4(-6.1)
+    nefer: {"support": ["if .$.skill.ready { $ skill, charge; }"], "supportAlt": ["if .$.skill.ready { $ skill, charge:3; }"]},
+    // 로엔: 기본이 E만(6돌은 E를 이어서, 원소폭발 없음). 다른 묶음은 5돌까지 기책 상태가 끝날 때까지 메인처럼 치고 원소폭발, 6돌은 원소폭발 뒤 10초. 0돌 +12.3(-4.0) · 6돌 +21.7(+2.3)
+    lohen: {"support": ["if .$.skill.ready { $ skill; }", "while .$.cons >= 6 && .$.skill.ready { $ skill; }"], "supportAlt": ["if .$.cons >= 6 {", "  if .$.skill.ready { $ skill; }", Q, "  let $u = f();", "  while f() - $u < 600 {", "    if .$.burst.ready && .$.masterstroke { $ burst; }", "    if .$.skill.ready { $ skill; }", "    if .$.masterstroke { $ attack, charge; } else { $ attack; }", "  }", "} else {", "  if .$.skill.ready { $ skill; }", "  while .$.masterstroke {", "    if .$.burst.ready && .$.masterstroke { $ burst; }", "    if .$.skill.ready { $ skill; }", "    if .$.masterstroke { $ attack, charge; } else { $ attack; }", "  }", Q, "}"]},
+    // 라이오슬리: 6돌은 기본이 E 상태에서 5타+강공격 4번, 다른 묶음은 E+2타에 원소폭발. 5돌까지는 기본이 E+2타, 다른 묶음은 4·5돌이 3타+강공격 4번, 3돌까지는 원소폭발. 6돌 +53.5(+10.0)
+    wriothesley: {"support": ["if .$.cons >= 6 {", "  if .$.skill.ready { $ skill; }", "  let $n = 0;", "  while $n < 4 { if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:5, charge, dash; } else { $ attack:5, charge, jump" + J + "; } $n = $n + 1; }", "} else {", "  if .$.skill.ready { $ skill; }", "  $ attack:2;", "}"], "supportAlt": ["if .$.cons >= 4 && .$.cons < 6 {", "  if .$.skill.ready { $ skill; }", "  let $n = 0;", "  while $n < 4 { if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump" + J + "; } $n = $n + 1; }", "} else {", "  if .$.skill.ready { $ skill; }", "  $ attack:2;", Q, "}"]},
+    // 유라: 기본이 E만(원소폭발 없음), 다른 묶음은 원소폭발과 E가 모두 있을 때 메인처럼 끝까지 침. 0돌 +5.4(-1.0) · 6돌 +16.1(-3.2)
+    eula: {"support": ["if .$.skill.ready { $ skill; }"], "supportAlt": ["if .$.burst.ready && .$.skill.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; } else { if .$.skill.ready { $ skill; } $ attack:4; }"]},
+    // 플린스: 6돌만: E 상태에서 5초 더 침. 5돌까지 다른 묶음은 원소폭발을 뺌. 6돌 +3.3(+0.0)
+    flins: {"supportAlt": ["if .$.cons >= 6 {", Q, "  if .$.skill.ready { $ skill, attack; }", "  if .$.skill.ready { $ skill, attack; }", "  let $u = f();", "  while f() - $u < 300 {", "    if .$.burst.ready { $ burst; }", "    if .$.skill.ready { $ skill; }", "    $ attack;", "  }", "} else {", "  if .$.skill.ready { $ skill, attack; }", "  if .$.skill.ready { $ skill, attack; }", "}"]},
+    // 알하이탐: 6돌만: 원소폭발 뒤 3타+강공격 3번. 5돌까지 다른 묶음은 원소폭발을 뺌. 6돌 +7.2(-4.8)
+    alhaitham: {"supportAlt": ["if .$.cons >= 6 {", "  if .$.skill.ready { $ skill[hold=1], low_plunge[short=1]; }", Q, "  $ attack:3, charge, attack:3, charge, attack:3, charge;", "} else {", "  if .$.skill.ready { $ skill[hold=1], low_plunge[short=1]; }", "}"]},
+    // 사이노: 6돌만: 원소폭발 상태로 5초. 5돌까지 다른 묶음은 원소폭발을 씀. 6돌 +3.0(+0.0)
+    cyno: {"supportAlt": ["if .$.cons >= 6 {", "  if .$.burst.ready {", "    $ burst;", "    let $u = f();", "    while f() - $u < 300 {", "      if .$.skill.ready { $ skill; }", "      $ attack:4;", "    }", "  } else {", "    if .$.skill.ready { $ skill; }", "  }", "} else {", "  if .$.skill.ready { $ skill; }", Q, "}"]},
+    // 야란: 6돌은 원소폭발로 강해진 일반 공격 4번을 치고 나감. 6돌 +15.1(+0.4)
+    yelan: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "if .$.cons >= 6 { $ attack:4; }"]},
+    // 푸리나: 6돌은 E로 강해진 일반 공격 4번을 치고 나감. 6돌 +28.6(+2.6)
+    furina: {"support": ["if .$.skill.ready { $ skill, dash; }", Q, "if .$.cons >= 6 { $ attack:4; }"]},
+    // 차스카: 6돌은 밤혼이 끝날 때까지 조준 사격. 6돌 +28.8(+14.8)
+    chasca: {"support": ["if .$.skill.ready { $ skill; if .$.cons >= 6 { while .$.nightsoul.points > 10 { $ aim; } } else { $ aim:4, aim[bullets=4]; } }", Q]},
+    // 에밀리: 6돌은 E로 강해진 일반 공격+강공격을 2번 치고 나감. 6돌 +8.9(-2.3)
+    emilie: {"support": [Q, "if .$.cons >= 6 { if .$.skill.ready { $ skill; } $ attack, charge, attack, charge; } else if .$.skill.ready { $ skill, attack; }"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
@@ -1514,12 +1573,19 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
 
   /* 파티마다 사이트가 짧게 계산해 정하는 것 (2026-12-26): 서포터 순서(team의 차례), 서포터마다 원소폭발을 쓸지(flip), 메인 딜러의 시간(time).
      아래 블록은 "대체로 좋은" 기본값이고, 파티에 따라 반대가 나은 서포터가 있다 (라우마·나히다는 빼는 게, 야에 미코·실로닌은 쓰는 게 나은 파티가 있음).
-     flip: 원소폭발을 블록과 반대로 할 서포터 목록. 쓰던 서포터는 원소폭발 줄을 빼고, 안 쓰던 서포터는 supportQ(없으면 블록 맨 뒤에 원소폭발)를 쓴다 */
+     flip: 블록과 다르게 움직일 서포터 목록. supportAlt(다른 묶음)가 있으면 그것을 쓴다(짧게 치고 나가기와 끝까지 치기).
+     없으면 원소폭발을 반대로 한다: 쓰던 서포터는 원소폭발 줄을 빼고, 안 쓰던 서포터는 supportQ(없으면 블록 맨 뒤에 원소폭발)를 쓴다 */
   const isQ = l => l.startsWith(Q);
   const supportOf = (k, hex, flip) => { const ls = hex && block(k).supportHex || block(k).support || DEF_SUPPORT;
-    return !flip || !flip.includes(k) ? ls : ls.some(isQ) ? ls.filter(l => !isQ(l)) : block(k).supportQ || [...ls, Q]; };
-  // 반대로 할 수 있는 서포터: 원소폭발만 하는 블록(방랑자)과, 원소폭발을 조건에 맞춰 직접 쓰는 블록(오데트·피슬)은 뺀다
-  const canFlip = (k, hex) => { const ls = supportOf(k, hex); return ls.some(isQ) ? !ls.every(isQ) : !ls.some(l => /\bburst\b/.test(l.replace(/\.\$\.burst/g, ''))); };
+    return !flip || !flip.includes(k) ? ls : block(k).supportAlt || (ls.some(isQ) ? ls.filter(l => !isQ(l)) : block(k).supportQ || [...ls, Q]); };
+  // 다르게 움직일 수 있는 서포터: 다른 묶음이 없으면, 원소폭발만 하는 블록과 원소폭발을 조건에 맞춰 직접 쓰는 블록(오데트·피슬)은 뺀다
+  const canFlip = (k, hex) => { const ls = supportOf(k, hex); if (block(k).supportAlt) return true; return ls.some(isQ) ? !ls.every(isQ) : !ls.some(l => /\bburst\b/.test(l.replace(/\.\$\.burst/g, ''))); };
+  // 이 운명의 자리에서 원소폭발을 쓰는 묶음인지(화면 안내용): 운명의 자리 조건으로 나뉜 갈래 가운데 실제로 도는 쪽만 본다
+  const usesBurst = (k, cons, flip, gcs) => { let by = false, on = true; return supportOf(k, isHex(gcs), flip).some(l => {
+    const m = /^if (\.\$\.cons (?:>=|<) \d(?: && \.\$\.cons (?:>=|<) \d)*) \{$/.exec(l);
+    if (m) { by = true; on = m[1].split(' && ').every(c => c.includes('>=') ? cons >= +c.slice(-1) : cons < +c.slice(-1)); }
+    else if (by && l === '} else {') on = !on; else if (l === '}') { by = false; on = true; }
+    return on && (isQ(l) || /\$ ([^;]*, )?burst\b/.test(l)); }); };
   /* 원소폭발: 준비됐으면 사용. 에너지가 6 이하로 모자라거나 쿨타임이 2초 안에 끝나면 최대 2초(6프레임×20) 기다린다.
      한 바퀴가 쿨타임보다 조금만 짧아도 그 차례를 건너뛰어, 원소폭발을 두 바퀴에 한 번만 쓰게 되기 때문이다 (각청·두린·니콜·실로닌: 한 바퀴 17.4초, 두린 18초).
      에너지와 쿨타임이 다 됐는데도 못 쓰면(마비카의 투지처럼 자기 자원이 모자람) 기다리지 않는다. */
@@ -1651,7 +1717,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   }
   const hasBlock = (k, role) => !!(role === 'driver' ? block(k).step : block(k).support);
 
-  const API = { assemble, suggestOrder, defaultField, hasBlock, options, BLOCKS: B };
+  const API = { assemble, suggestOrder, defaultField, hasBlock, options, usesBurst, BLOCKS: B };
   if (typeof module !== 'undefined') module.exports = API;
   root.ROT = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
