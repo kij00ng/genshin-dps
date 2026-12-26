@@ -2469,9 +2469,10 @@ const SET_DEF = { pyro: 'crimsonwitchofflames', hydro: 'nymphsdream', electro: '
 //  베스나도 용광로가 원소 기본 세트보다 +10% 높았다 — 자동 조립 파티 20회 비교, 2026-11-27.
 //  미탸·야에 미코·산드로네: 그림자 속 산산조각 난 꿈, 발레리: 옛 왕실의 의식,
 //  자백·네페르: 하늘 경계가 드러난 밤, 린네아: 샛별과 달의 여명, 일루가: 달을 엮는 밤노래, 카치나: 잿더미성 용사의 두루마리,
-//  로엔: 바람이 시작되는 날(마녀의 과제 추가 효과) — 사용자 지정, 2026-11-27)
+//  로엔: 바람이 시작되는 날(마녀의 과제 추가 효과) — 사용자 지정, 2026-11-27.
+//  다니카: 견고한 천암, 주옵션은 원충 · 공격력 · 공격력 — 사용자 지정, 2026-12-26)
 const SET_DEF_CHAR = { odette: 'heartofthefurnace', vesna: 'heartofthefurnace', sandrone: 'disenchantmentindeepshadow',
-  mitya: 'disenchantmentindeepshadow', danica: 'disenchantmentindeepshadow', anastasya: 'epochaladvent', yaemiko: 'disenchantmentindeepshadow', valeriy: 'noblesseoblige',
+  mitya: 'disenchantmentindeepshadow', danica: 'tenacityofthemillelith', anastasya: 'epochaladvent', yaemiko: 'disenchantmentindeepshadow', valeriy: 'noblesseoblige',
   zibai: 'nightoftheskysunveiling', nefer: 'nightoftheskysunveiling', linnea: 'aubadeofmorningstarandmoon',
   illuga: 'silkenmoonsserenade', kachina: 'scrolloftheheroofcindercity', lohen: 'adaycarvedfromrisingwinds' };
 // 사용자 목록 중 Helper Team 가이드(genshin-impact-helper-team.github.io, 2026-11-25) 1순위와 일치하는 세트 (2026-11-28)
@@ -2492,7 +2493,7 @@ Object.assign(SET_DEF_CHAR, { klee: 'adaycarvedfromrisingwinds', yanfei: 'crimso
 // 나머지: 사용자 목록 중 가이드 추천과 일치하는 칸 (2026-11-28).
 // 모두 처음 계산할 때 바꿀 것을 줄이려는 출발점일 뿐이고, 자동 최적화가 다른 주옵션으로 바꿀 수 있다
 // (2026-12-07 사용자 지정: 예전의 캐릭터별 고정 — 야에 미코·미탸 치확 왕관, 오데트 치피 왕관 — 은 없애고 기본값으로만 둔다)
-const MAINS_DEF_CHAR = { travelerhydro: { sands: 'atk%', goblet: 'hydro%' }, travelercryo: { goblet: 'atk%' }, sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' }, danica: { sands: 'atk%', goblet: 'atk%', circlet: 'cr' }, anastasya: { sands: 'atk%', goblet: 'atk%', circlet: 'cr' }, yaemiko: { circlet: 'cr' },
+const MAINS_DEF_CHAR = { travelerhydro: { sands: 'atk%', goblet: 'hydro%' }, travelercryo: { goblet: 'atk%' }, sandrone: { goblet: 'atk%' }, odette: { goblet: 'atk%', circlet: 'cd' }, mitya: { circlet: 'cr' }, danica: { sands: 'er', goblet: 'atk%', circlet: 'atk%' }, anastasya: { sands: 'atk%', goblet: 'atk%', circlet: 'cr' }, yaemiko: { circlet: 'cr' },
   diluc: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' }, dehya: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   klee: { sands: 'atk%', goblet: 'pyro%', circlet: 'cr' }, hutao: { sands: 'hp%', goblet: 'pyro%', circlet: 'cr' },
   bennett: { sands: 'er', goblet: 'hp%', circlet: 'heal' }, gaming: { sands: 'atk%', goblet: 'pyro%', circlet: 'cd' },
