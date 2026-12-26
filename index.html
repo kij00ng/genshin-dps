@@ -2618,7 +2618,7 @@ const isFinite_ = t => !GC3.isLooping(t);
    장비와 운명의 자리가 바뀌면 다시 고른다. 재 본 것은 docs/site/supporter-order.md와 support-burst.md.
    1) 맞춤 전: 지금 무기·성유물·운명의 자리에 기본 주옵션·부옵션으로 비교해 고른다(ORDERPICK).
       서포터는 이름순으로 놓고 비교해서, 어느 칸에 넣었든 맞춤 전이든 후든 같은 설정이면 같은 사이클에서 출발한다.
-   2) 맞춘 뒤: 맞춘 옵션으로 한 번 더 비교해 1% 넘게 높은 사이클이 있으면 바꾼다(state.fitOrder, 부옵션처럼 맞춤 결과의 하나).
+   2) 맞춘 뒤: 맞춘 옵션으로 더 넓게 비교해 1% 넘게 높은 사이클이 있으면, 그 사이클로 다시 맞춰 보고 더 높을 때만 바꾼다(state.fitOrder, 부옵션처럼 맞춤 결과의 하나).
    무기·성유물 순위는 지금 사이클을 모든 후보에 그대로 쓰고(st.cycle), 운명의 자리 순위는 단계마다 다시 고른다 */
 const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], ORDER_ITERS = 8, ORDER_FIRST = 3;
 const ORDERPICK = new Map(), ORDERING = new Map();   // 비교한 설정(orderKey) → 사이클 / 아직 비교하고 있는 것
@@ -2634,9 +2634,12 @@ const orderKey = st => histHash((window.GCSIM_VERSION || '') + '|' + gcslOf(orde
 const orderOf = st => { if (st.cycle) return st.cycle; const k = orderKey(st), f = st.fitOrder; return (f && f.k === k ? cycleOf(f.o) : ORDERPICK.get(k)) || null; };
 const needOrder = st => { const r = rotationOf(st); return r.kind === 'assemble' && !r.order; };
 /* 사이클 고르기: 서포터 순서 6가지 중 가장 높은 것에서 출발해, 한 가지씩(순서, 서포터 한 명의 원소폭발, 메인 딜러의 시간) 바꿔 보고
-   1% 넘게 오르는 것 중 가장 높은 것을 받아들이기를 되풀이한다. 후보를 모두 3번씩 돌려 거른 뒤 위의 두 개만 8번까지 채운다.
-   keep: 지금 쓰는 사이클 (순서 비교 대신 여기서 출발한다) */
-async function bestOrder(st, gear, keep) {
+   1% 넘게 오르는 것 중 가장 높은 것을 받아들이기를 되풀이한다(climb). 후보를 모두 3번씩 돌려 거른 뒤 위의 두 개만 8번까지 채운다.
+   keep: 지금 쓰는 사이클 (순서 비교 대신 여기서 출발한다)
+   wide: 여러 곳에서 출발한다. 한 곳에서만 출발하면 두 가지를 함께 바꿔야 나아지는 파티를 놓친다(카치나·베넷·푸리나·실로닌 6단계는 순서와 시간을 함께 바꿔야
+   8% 오른다). 원소폭발과 시간의 모든 짝을 서포터 순서를 돌려 가며 한 번씩 재고 위의 여섯 곳에서 오르면, 모든 조합을 재는 것의 40% 계산으로 거의 같은 것을 찾는다.
+   맞춘 장비로만 쓴다: 기본 장비로 넓게 찾은 것은 맞추고 나면 오히려 낮은 파티가 많았다(docs/site/support-burst.md) */
+async function bestOrder(st, gear, keep, wide) {
   const b = orderState(st, gear), names = b.cycle.s, o = ROT.options(b.members[0].gc, names), memo = new Map();
   const run = (c, n, from) => { const k = cycleSig(c) + '|' + from;
     if (!memo.has(k)) memo.set(k, GCPOOL.expOne(gcslOf(Object.assign({}, b, { cycle: c })), n, 'pick', from).then(r => r.dps, () => 0));
@@ -2653,9 +2656,15 @@ async function bestOrder(st, gear, keep) {
     const w = await Promise.all(top.map(full)), m = Math.max(...w);
     return !cur || m > await full(cur) * 1.01 ? top[w.indexOf(m)] : cur;
   };
-  let c = keep ? cycleOf(keep) : await better(null, orders(b.cycle)) || b.cycle;
-  for (let i = 0; i < 4; i++) { const n = await better(c, near(c)); if (n === c) break; c = n; }
-  return c;
+  const climb = async c => { for (let i = 0; i < 4; i++) { const n = await better(c, near(c)); if (n === c) break; c = n; } return c; };
+  const c0 = keep ? cycleOf(keep) : await better(null, orders(b.cycle)) || b.cycle;
+  if (!wide) return climb(c0);
+  const uniq = list => [...new Map(list.map(c => [cycleSig(c), c])).values()], pairs = [];
+  for (let m = 0; m < 1 << o.flip.length; m++) [null, ...o.time].forEach((t, i) => pairs.push({ s: ORDERS[(m + i) % 6].map(j => names[j]), q: o.flip.filter((_, j) => m >> j & 1).sort(), t }));
+  const starts = uniq([c0, ...orders(c0), ...pairs]), v = await Promise.all(starts.map(few));
+  const top = starts.map((c, i) => [v[i], c]).sort((x, y) => y[0] - x[0]).slice(0, 6).map(x => x[1]);
+  const ends = uniq(await Promise.all([c0, ...top].map(climb))), w = await Promise.all(ends.map(full)), m = Math.max(...w);
+  return m > await full(c0) * 1.01 ? ends[w.indexOf(m)] : c0;
 }
 function pickOrder(st) {
   const key = orderKey(st);
@@ -2850,7 +2859,7 @@ async function optimizeState(st, idxs, o) {
     gcsl: (list, ign) => { const g = gcslOf(Object.assign({}, st, { members: list })); return ign ? ignOf(g, FIT_ITERS) : g; },
     caps: GC3.liquidCaps, sub: GC3.subVals, main: GC3.mainOf, list: mainList,
     check: (g, n) => GCPOOL.expOne(g, n, o.tag || 'fit', 40).then(d => ({ exp: d.dps })) };   // 맞춤·순위와 겹치지 않는 시드
-  const r = await FIT.fit(env, ms, idxs, { full: o.full, slopes: o.slopes, warm: o.warm, onProgress: o.onProgress, stopped: o.stopped,
+  const r = await FIT.fit(env, ms, idxs, { rounds: o.rounds, full: o.full, slopes: o.slopes, warm: o.warm, onProgress: o.onProgress, stopped: o.stopped,
     scale: m => SCALE_KEY[CH[m.gc].scale] || 'atk%', lockMains: i => !o.freeMains && ms[i].mainsAuto === false });
   return Object.assign(r, { res: { dps: r.res.exp } });
 }
@@ -2888,13 +2897,25 @@ function autoFit() {
   fit.promise = (async () => {
     const idxs = state.members.map((m, i) => isAuto(m) ? i : -1).filter(i => i >= 0);
     let r = null, order = null, pick = null, stop = false;
-    // 한 로테이션으로 끝까지 맞춘다 (자동 조립이면 맞춘 옵션으로 사이클도 한 번 더 고른다)
+    const fitTo = async (st, opt) => { const f = await optimizeState(st, idxs, Object.assign({ stopped: () => optSig(state) !== sig }, opt));
+      idxs.forEach(i => { st.members[i].subs = f.subs[i]; st.members[i].mains = f.mains[i]; }); return f; };
+    // 40번씩 돌려 가장 높은 것: { i 번째, by 두 번째보다 높은 비율 }
+    const highest = async list => { const v = (await Promise.all(list.map(st => GCPOOL.expOne(gcslOf(st), 40, 'pick')))).map((r, i) => [r.dps, i]).sort((x, y) => y[0] - x[0]); return { i: v[0][1], by: v[0][0] / v[1][0] - 1 }; };
+    // 한 로테이션으로 끝까지 맞춘다. 자동 조립이면 맞춘 옵션으로 사이클도 더 넓게 다시 고르고, 바뀌었으면 그 사이클로 다시 맞춰 가장 높은 것을 쓴다
+    // (다시 맞추기는 한 바퀴면 된다: 끝까지 되풀이한 것과 0.1% 차이고 계산은 55%. 처음 맞춤은 줄이면 안 된다: 세 바퀴에서 끊으면 4% 낮아지는 파티가 있다)
     const one = async (st, onProgress) => {
       idxs.forEach(i => { st.members[i].subs = null; });
-      const f = await optimizeState(st, idxs, { stopped: () => optSig(state) !== sig, onProgress });
-      idxs.forEach(i => { st.members[i].subs = f.subs[i]; st.members[i].mains = f.mains[i]; });
-      const o = rotationOf(st).order; if (o) st.cycle = await bestOrder(st, nowGear, o);
-      return { st, r: f, order: st.cycle };
+      const o = rotationOf(st).order, f = await fitTo(st, { onProgress: x => onProgress(o ? x * 0.75 : x) });
+      let r = f;
+      if (o) {
+        st.cycle = o; const c = await bestOrder(st, nowGear, o, true);
+        if (cycleSig(c) !== cycleSig(o)) {
+          const s1 = Object.assign(clone(st), { cycle: c }), s2 = clone(s1), f2 = await fitTo(s2, { warm: true, rounds: 1, onProgress: x => onProgress(0.75 + x * 0.25) });
+          const { i } = await highest([st, s1, s2]); st = [st, s1, s2][i]; if (i === 2) r = f2;
+        }
+      }
+      onProgress(1);
+      return { st, r, order: st.cycle };
     };
     try {
       await GCPOOL.init();
@@ -2912,9 +2933,9 @@ function autoFit() {
       const a = await one(clone(state), prog(0)), t = await twin;
       r = a.r; order = a.order;
       if (t) {
-        const [x, y] = await Promise.all([a, t[2]].map(o => GCPOOL.expOne(gcslOf(o.st), 40, 'pick'))), up = y.dps > x.dps;
-        if (up) { r = t[2].r; order = t[2].order; }
-        pick = Object.assign(t[up ? 1 : 0], { by: Math.max(x.dps, y.dps) / Math.min(x.dps, y.dps) - 1 });
+        const { i, by } = await highest([a.st, t[2].st]);
+        if (i) { r = t[2].r; order = t[2].order; }
+        pick = Object.assign(t[i], { by });
       }
     } catch (e) { stop = e.message === 'cancelled'; fit.err = e.message; }
     // 그 사이 장비·파티·로테이션이 바뀌었으면 버리고 다시 (render가 다시 부른다)
@@ -3393,7 +3414,7 @@ function llmGuide() {
   const party = ms.map((m, i) => { const c = CH[m.gc];
     return `${i + 1}. ${c.ko} — gcsim 이름 \`${m.gc}\`, ${ELE[c.ele] ? ELE[c.ele][0] : '-'} 원소, ${c.weapon}, ${m.cons === 0 ? '명함' : m.cons + '돌'}, 무기 ${(WP[m.weapon] || {}).ko || m.weapon}${m === drv ? ' (메인 딜러)' : ''}`; }).join('\n');
   const ex = ms.map(m => { const b = ROT.BLOCKS[m.gc]; if (!b) return null;
-    const lines = [...(b.support || []), ...(b.step || [])].filter(l => !String(l).startsWith('#Q#')).map(l => String(l).split('$').join(m.gc));
+    const lines = [...(b.support || []), ...(b.step || [])].filter(l => !String(l).startsWith('#Q#')).map(l => String(l).split('$').join(m.gc).replace(/#[A-Z]#/g, ''));
     return lines.length ? `- ${CH[m.gc].ko}: ${[...new Set(lines)].join('  /  ')}` : null; }).filter(Boolean).join('\n');
   const cur = rotationOf(state).text;
   return `너는 원신 전투 시뮬레이터 gcsim의 로테이션 스크립트(gcsl)를 쓰는 도우미야.
@@ -3681,7 +3702,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 9;   // 9: 다른 주옵션을 지금 원충으로도 시험함, 8: 사이클에 원소폭발과 메인 딜러의 시간을 더함
+const FIT_VER = 10;   // 10: 맞춘 장비로 사이클을 넓게 다시 찾고 바뀌면 다시 맞춤, 9: 다른 주옵션을 지금 원충으로도 시험함, 8: 사이클에 원소폭발과 메인 딜러의 시간을 더함
 const optSig = st => { const r = rotationOf(st), way = r.kind === 'kqm' ? burstModeOf(st, r.kq) : '';   // KQM은 원소폭발을 기다리는 방식도 비교해서 정한다
   const ms = st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]);
   if (r.kind === 'assemble') ms.sort((a, b) => a[0] < b[0] ? -1 : 1);   // 자동 조립은 2·3·4번 칸의 순서와 상관없으니, 칸만 바꿨을 때는 다시 맞추지 않는다
@@ -3707,7 +3728,7 @@ const PATCH = [];
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 15;   // 15: 맞춤이 다른 주옵션을 지금 원충으로도 시험함, 14: 운명의 자리는 단계마다 KQM·자동 조립 중 어느 로테이션을 쓸지도 다시 고름, 13: 운명의 자리는 단계마다 사이클을 다시 고름, 12: 나쁜 후보를 빼기 전에 간단히 맞춰 봄, 11: 주옵션 목록을 무기·성유물·운명의 자리별 측정으로 고침, 10: 마지막 계산을 치명 기댓값 40회로, 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 16;   // 16: 사이클을 넓게 다시 찾음, 15: 맞춤이 다른 주옵션을 지금 원충으로도 시험함, 14: 운명의 자리는 단계마다 KQM·자동 조립 중 어느 로테이션을 쓸지도 다시 고름, 13: 운명의 자리는 단계마다 사이클을 다시 고름, 12: 나쁜 후보를 빼기 전에 간단히 맞춰 봄, 11: 주옵션 목록을 무기·성유물·운명의 자리별 측정으로 고침, 10: 마지막 계산을 치명 기댓값 40회로, 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
