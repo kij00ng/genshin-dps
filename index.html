@@ -244,9 +244,6 @@ tbody tr:hover{background:var(--hover)}
 #modalBody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
 #modalBody > *{flex:none}
 #modalBody > .scroll{flex:1 1 auto;min-height:80px;max-height:none}
-.report{margin-top:14px;font-size:11.5px;line-height:1.5;color:var(--tx3);text-align:center;word-break:keep-all}
-.report a{padding:6px 2px}
-html.fit .report{margin-top:7px}
 .foot{margin-top:26px;font-size:11.5px;color:var(--tx3);line-height:1.8;
   border-top:1px solid var(--line);padding-top:12px}
 @media(max-width:560px){
@@ -3191,13 +3188,10 @@ function render() {
   const view = curView();
   const hero = h.slice(0, iCards), party = h.slice(iCards, iSum), summary = h.slice(iSum, iRot), rotSec = h.slice(iRot, iCfg), cfg = h.slice(iCfg);
   document.getElementById('app').innerHTML = hero
-    + (view === 'rotation' ? rotSec : view === 'calc' ? cfg + footer() : view === 'history' ? histSec() : party)
-    + `<div class="report"><a href="${REPORT_URL}" target="_blank" rel="noopener">오류 제보</a> · 파티와 장비를 함께 적어 주시면 확인하기 쉽습니다</div>`;
+    + (view === 'rotation' ? rotSec : view === 'calc' ? cfg + footer() : view === 'history' ? histSec() : party);
   fitCards();
 }
-// 모든 탭 아래의 오류 제보 주소 (구글 폼 등으로 바꾸려면 여기만 고친다)
-const REPORT_URL = 'https://github.com/kij00ng/genshin-dps/issues';
-/* 파티 화면: 카드 4개와 오류 제보 줄이 창 아래 끝까지 채우게 카드를 늘린다 (창이 작아 카드 내용이 더 크면 늘리지 않고 스크롤) */
+/* 파티 화면: 카드 4개가 창 아래 끝까지 채우게 카드를 늘린다 (창이 작아 카드 내용이 더 크면 늘리지 않고 스크롤) */
 function fitCards() {
   const g = document.querySelector('#app > .grid');
   document.documentElement.classList.toggle('fit', !!g);
@@ -3206,8 +3200,7 @@ function fitCards() {
   const z = parseFloat(getComputedStyle(document.querySelector('.wrap')).zoom) || 1;
   const top = g.getBoundingClientRect().top + window.scrollY;
   const pad = parseFloat(getComputedStyle(document.querySelector('.wrap')).paddingBottom) * z;
-  const below = document.querySelector('.report').getBoundingClientRect().bottom - g.getBoundingClientRect().bottom;
-  const h = Math.floor((window.innerHeight - top - below - pad) / z) - 1;
+  const h = Math.floor((window.innerHeight - top - pad) / z) - 1;
   if (h > 0) g.style.minHeight = h + 'px';
 }
 window.addEventListener('resize', () => fitCards());
