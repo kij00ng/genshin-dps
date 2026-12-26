@@ -622,6 +622,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   const Q = '#Q#';   // 원소폭발 (대기 포함) 자리표시
   const J = '#J#';   // 점프 뒤에 붙이는 자리표시: 파티에 바람 캐릭터가 있으면(별 확산 높이 뛰기) 낙하 공격, 없으면 빈칸
   const P = '#P#';   // E 뒤에 붙이는 자리표시(바르카): 파티에 불·물·번개·얼음 캐릭터가 있으면 특수 E가 생기므로 ':2'(이어서 두 번), 없으면 빈칸
+  const W = '#W#';   // E 뒤에 붙이는 자리표시(린네아 서포터): 파티에 물 캐릭터가 없으면 달 결정이 없어서 ':5, dash'(이어 눌러 큰 한 방), 있으면 빈칸
   // 서포터 블록: 줄 배열. Q = 대기 후 원소폭발
   const B = {
     // ---- 물 ----
@@ -1455,6 +1456,43 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     dehya: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { if .$.cons >= 6 { $ burst, attack:10; } else { $ burst, attack:7; } }", "if .$.skill.ready { $ skill; }", "$ attack;"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
+  // ---- 서포터: E를 쓸 수 있는 만큼 (2026-12-26, 엔진 v48) ----
+  //   운명의 자리로 E를 두 번 쓸 수 있거나, 원소폭발이 E를 되돌려 주거나, E 상태에서 E를 다시 쓸 수 있는 서포터는 나가기 전에 그만큼 더 쓴다.
+  //   쿨타임이면 저절로 건너뛰므로 돌파 조건은 낮은 돌파에서 이득이 없던 데히야·베스나·로엔에만 적는다.
+  //   서포터 130명을 모두 훑어 오른 것만 파티 6개로 고르고, 안 쓴 파티 16~24개로 확인했다(파티마다 서포터 순서·원소폭발·메인 시간을 다시 고름).
+  //   서포터가 오래 서 있어 메인이 손해인지도 네 명 모두 6돌, 메인만 6돌인 파티와 바꾼 서포터가 둘셋 든 파티로 따로 봤다.
+  //   숫자는 그 확인에서 전 블록 대비 평균 %(최저). 도구·파티·결과는 work/block-test/seq/, 떨어진 것은 docs/site/cons-cycle.md.
+  Object.entries({
+    // 야란: 1돌부터 E 2번. 1돌 +4.1(-3.7) · 6돌 +5.5(-1.5)
+    yelan: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }"]},
+    // 신학: 1돌부터 E 2번. 두 번째는 길게(일반 공격·강공격 피해 버프 15초, 깃 7개). 짧게 두 번은 1돌 +2.0, 6돌 +1.9. 1돌 +3.5(-3.3) · 6돌 +8.6(-0.4)
+    shenhe: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill[hold=1]; }"]},
+    // 린네아: 물 캐릭터가 없으면 달 결정이 없으므로 E를 5번 이어 눌러 큰 한 방, 있으면 한 번. 맨 뒤의 조준 사격은 뺌. 아래 숫자는 물이 없는 파티, 물이 있는 파티는 0돌 +5.7(-1.2) · 6돌 +3.6(-3.5). 0돌 +41.0(+15.3) · 2돌 +81.9(+31.2) · 6돌 +130.5(+49.7)
+    linnea: {"support": ["if .$.skill.ready { $ skill" + W + "; }", Q]},
+    // 감우: 2돌부터 E 2번. 2돌 +2.9(-4.4) · 6돌 +3.5(-8.6)
+    ganyu: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "$ aim;"]},
+    // 나비아: E가 두 번 쌓인다. 0돌 +5.6(-7.4) · 6돌 +9.3(-8.2)
+    navia: {"support": ["if .$.skill.ready { $ skill[hold=1]; }", Q, "if .$.skill.ready { $ skill[hold=1]; }"]},
+    // 데히야: 2돌 +3.3(-3.4) · 6돌 +3.2(-1.3)
+    dehya: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.cons >= 2 && .$.skill.ready { $ skill; }"]},
+    // 플린스: E 상태에서 E를 다시 쓴다. 0돌 +4.2(-3.5) · 6돌 +9.2(+0.4)
+    flins: {"support": [Q, "if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }"]},
+    // 로엔: 6돌은 E 상태에서 E를 다섯 번까지 쓸 수 있다. 6돌 +45.0(+5.5)
+    lohen: {"support": ["if .$.skill.ready { $ skill; }", Q, "while .$.cons >= 6 && .$.skill.ready { $ skill; }"]},
+    // 바르카: 1돌부터 E를 쓰면 특수 E가 바로 준비되고, 6돌은 한 번 더 쓴다. 0돌 +0.1(-1.8) · 1돌 +13.6(+0.0) · 6돌 +29.5(+0.0)
+    varka: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "if .$.skill.ready { $ skill; }"]},
+    // 바레사: E가 두 번 쌓이고, 낙하 공격으로 밤혼이 차면 또 생긴다. 0돌 +33.6(+6.2) · 2돌 +26.9(+4.1) · 6돌 +31.0(+10.2)
+    varesa: {"support": ["while .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }"], "supportQ": ["if .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }", Q, "while .$.skill.ready { $ skill, attack, high_plunge[collision=1]; }"]},
+    // 자백: 달 변환 모드에서 E를 다시 쓴다. 사이의 평타는 E가 다시 찰 시간. 0돌 +13.6(-2.7) · 1돌 +39.6(+12.9) · 6돌 +83.6(+27.8)
+    zibai: {"support": ["if .$.skill.ready { $ skill; }", "if .$.skill.ready { $ skill; }", "$ attack:2;", Q, "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }"]},
+    // 베스나: 1돌부터. E로 변신한 뒤 바람검(E)을 쓸 수 있으면 쓴다. 1돌 +15.2(-9.5) · 2돌 +20.0(-7.3) · 4돌 +28.7(-5.9) · 6돌 +31.9(-5.9)
+    vesna: {"support": ["if .$.skill.ready { $ skill; }", "while .$.cons >= 1 && .$.skill.ready { $ skill; }"]},
+    // 클로린드: E 상태가 남아 있는 동안 이어서 친다. 생명의 계약이 가득 차면 E. 0돌 +37.1(+2.2) · 6돌 +65.7(+29.2)
+    clorinde: {"support": ["if .$.skill.ready { $ skill; }", Q, "while .$.status.clorinde-night-watch { if .$.bolratio >= 1 { $ skill; } else { $ attack; } }"]},
+    // 벤티: 2돌부터 원소폭발 뒤에 E가 돌아온다. E 뒤 바로 교체하면 98프레임, 대시하면 42프레임. 2돌 +4.4(-2.2) · 6돌 +3.7(-3.2)
+    venti: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill, dash; }"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
   //   KQM DB에서 그 캐릭터가 서포터로 들어간 파티(메인 딜러 = KQM 로테이션에서 필드에 가장 오래 있는 캐릭터)마다 KQM 로테이션과 설정을
   //   그대로 쓰고, 그 서포터의 원소폭발(대기 후 원소폭발, 원소폭발 에너지를 기다리는 평타 포함)만 뺀 것과 비교했다.
@@ -1579,14 +1617,14 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const first = team[sup.length ? sup[0] : d].gc;
     const main = team[d].gc, gcs = team.map(m => m.gc), hex = isHex(gcs), L = [`active ${first};`, 'while 1 {'];
     const counts = byCount(main, gcs), reps = counts ? opt.time || block(main).reps : 0, field = !counts && opt.time || opt.field;
+    const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '').split(W).join(hasEle(gcs, 'hydro') ? '' : ':5, dash');
     sup.forEach((i, n) => {
       const k = team[i].gc, stay = n && stayOf(k);
       L.push(`  # ${team[i].ko || k}`);
       if (stay) L.push(`  while ${stay(180)} { wait(6); }`);
-      supportLines(k, n, main, hex, opt.flip).forEach(l => L.push('  ' + l));
+      supportLines(k, n, main, hex, opt.flip).forEach(l => L.push('  ' + put(l)));
     });
     L.push(`  # ${team[d].ko || main} (메인 딜러, ${counts ? reps + '회 반복' : field + '초'})`);
-    const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '');
     driverLines(main, field, put, gcs.includes('xianyun'), sup.length ? lateOf(first, hex, opt.flip) : () => '', reps).forEach(l => L.push('  ' + l));
     L.push('}');
     return L.join('\n');
