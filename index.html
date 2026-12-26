@@ -1801,6 +1801,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const link = x.map(links), linked = link.some(l => l.erGive || l.critE);
     let ignBase = x.map(copy);
     let ign = await run(x, true);
+    const x0 = opt.warm ? x.map(copy) : null;
     // 원충은 원소폭발이 거의 빠지지 않는 단계에서 출발해, 더 낮은 단계가 나은지 실제 계산으로 비교한다
     idxs.forEach(i => {
       const need = erLevels(env, ign, i, x[i], x[i].mains, ignBase[i]).need, s = Object.assign({}, x[i].subs), caps = env.caps(x[i]);
@@ -1811,6 +1812,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       x[i].subs = tidy(s);
     });
     let rec = await run(x);
+    // 지금 장비에서 출발할 때: 원충을 옮긴 출발점보다 원래 장비가 나으면 원래 장비에서 출발한다 (순위의 "현재" 줄이 화면의 파티 DPS보다 낮게 나오던 것: 소·파루잔·모나·니콜 −6%)
+    if (x0 && x0.some((m, i) => JSON.stringify(tidy(m.subs)) !== JSON.stringify(tidy(x[i].subs)))) { const r0 = await run(x0); if (r0.exp > rec.exp) { x = x0; rec = r0; } }
     // 원충이 모자랄 수 있는 캐릭터 (원충을 하나도 안 줘도 원소폭발이 안 빠지는 캐릭터는 에너지를 더 받아도 달라질 것이 없다)
     const needs = x.map((m, i) => idxs.includes(i) && erLevels(env, ign, i, m, m.mains, ignBase[i]).need > 0);
     const erOf = m => (m.mains.sands === 'er' ? 100 : 0) + (m.subs.er || 0), crOf = m => (m.mains.circlet === 'cr' ? 100 : 0) + (m.subs.cr || 0);
@@ -1861,7 +1864,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
           seen.add(key); tries.push({ i, mains, subs: a.subs });
         };
         // 같은 조합의 치확/치피 왕관은 계산식으로 나은 쪽만
-        const byBase = new Map();
+        const byBase = new Map(), byCur = new Map(), curEr = x[i].subs.er || 0;
         for (const ms of lists[i]) {
           if (dead[i + mk(ms)]) continue;
           const b = ms.sands + '/' + ms.goblet + '/' + (isCrit(ms.circlet) ? 'crit' : ms.circlet);
@@ -1871,7 +1874,13 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
           const v = allocate(env, rec, F, i, x[i], ms, er, slopes[i]).v;
           const o = byBase.get(b);
           if (!o || v > o.v) byBase.set(b, { ms, v, same, L, er });
+          // 다른 주옵션은 지금 고른 원충으로도 시험한다: 원소폭발을 거르고 원충을 뺀 캐릭터는, 필요한 원충으로만 재면 더 좋은 성배도 늘 져 보였다 (라이오슬리·베넷·디오나·향릉 −12%)
+          if (!same && er !== curEr && (ms.sands === 'er') === (x[i].mains.sands === 'er')) {
+            const q = Math.min(curEr, env.caps(Object.assign({}, x[i], { mains: ms })).er), w = allocate(env, rec, F, i, x[i], ms, q, slopes[i]).v, c = byCur.get(b);
+            if (!c || w > c.v) byCur.set(b, { ms, v: w, q });
+          }
         }
+        byCur.forEach(c => add(c.ms, c.q));
         for (const { ms, same, L, er } of byBase.values()) {
           // 원충이 피해도 올리면: 원충 개수마다 (치명·다른 스탯 + 원충의 피해)를 비교해 가장 좋은 개수도 시험한다
           if (link[i].erDmg && slopes.er[i] > 0) {
@@ -3634,7 +3643,7 @@ function resetSubsIfCapped(i) {
 /* ---- 부옵션 최적화 ---- */
 // 최적화 당시의 장비·로테이션 — 바뀌면 "다시 최적화 권장" 표시
 // 맨 앞은 맞춤 방식 번호: 방식이 바뀌면 이 브라우저에 저장된 옛 부옵션을 다시 맞춘다
-const FIT_VER = 8;   // 8: 사이클에 원소폭발과 메인 딜러의 시간을 더함
+const FIT_VER = 9;   // 9: 다른 주옵션을 지금 원충으로도 시험함, 8: 사이클에 원소폭발과 메인 딜러의 시간을 더함
 const optSig = st => { const r = rotationOf(st), way = r.kind === 'kqm' ? burstModeOf(st, r.kq) : '';   // KQM은 원소폭발을 기다리는 방식도 비교해서 정한다
   const ms = st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains, m.talents, m.cons]);
   if (r.kind === 'assemble') ms.sort((a, b) => a[0] < b[0] ? -1 : 1);   // 자동 조립은 2·3·4번 칸의 순서와 상관없으니, 칸만 바꿨을 때는 다시 맞추지 않는다
@@ -3660,7 +3669,7 @@ const PATCH = [];
    계산 없이 바로 보여 준다. 설정이나 버전이 하나라도 바뀌면 키가 달라져 새로 계산한다.
    저장된 값은 다른 방문자가 쓴 것이므로 숫자·스탯 이름만 검사해서 받는다. */
 const RCACHE = (() => {
-  const VER = 14;   // 14: 운명의 자리는 단계마다 KQM·자동 조립 중 어느 로테이션을 쓸지도 다시 고름, 13: 운명의 자리는 단계마다 사이클을 다시 고름, 12: 나쁜 후보를 빼기 전에 간단히 맞춰 봄, 11: 주옵션 목록을 무기·성유물·운명의 자리별 측정으로 고침, 10: 마지막 계산을 치명 기댓값 40회로, 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
+  const VER = 15;   // 15: 맞춤이 다른 주옵션을 지금 원충으로도 시험함, 14: 운명의 자리는 단계마다 KQM·자동 조립 중 어느 로테이션을 쓸지도 다시 고름, 13: 운명의 자리는 단계마다 사이클을 다시 고름, 12: 나쁜 후보를 빼기 전에 간단히 맞춰 봄, 11: 주옵션 목록을 무기·성유물·운명의 자리별 측정으로 고침, 10: 마지막 계산을 치명 기댓값 40회로, 9: 주옵션 목록(MAIN_ADD), 8: 치명 예외, 7: 원충 예외(FIT.links), 6: 주옵션·부옵션 맞춤을 새로 짬(FIT), 모든 후보를 끝까지 계산, 5: 성유물 순위에 4성 세트(4성 스탯) 추가, 2: 최종 후보는 파티원도 다시 맞춤 (팀 주옵션·부옵션 저장), 3: KQM 원소폭발 기다림/건너뜀 판단,
                   // 4: 무기·성유물은 지금 주·부옵션에서 출발해 다시 맞춤(기본값부터 맞추면 현재가 아닌 후보가 약 5% 높게 나왔음), 운명의 자리는 이 캐릭터만
   let dbp = null;
   // Claude 아티팩트에서는 공용 저장소(모두가 같이 씀), 그 밖(github.io 등)에서는 이 브라우저의 저장소
@@ -3919,7 +3928,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   /* 운명의 자리: 높은 단계가 낮은 단계보다 0.5% 넘게 낮으면, 그 낮은 단계의 로테이션과 장비에서 출발해 한 번 더 맞춰 본다.
      맞춤 전 비교로 고른 로테이션이 틀린 단계를 여기서 잡는다(라이오슬리·베넷·디오나·향릉 6단계). 그런 단계가 없으면 아무것도 돌리지 않는다 */
   const climb = async () => {
-    const id = st => st.rotMode + (st.rotMode === 'kqm' ? (st.kqmSel || {})[teamKey(state)] : JSON.stringify(st.cycle || ''));
+    const id = rotId;
     const tried = new Map(rows.map(r => [r, new Set([r, ...(r.vars || [])].map(v => id(v.st)))]));
     for (let n = 0; n < 2 && !stopped(); n++) {
       const L = rows.filter(r => r.res).sort((a, c) => a.n - c.n), jobs = [];
@@ -3929,20 +3938,29 @@ async function rankRun(i, cands, title, sub, cols, opts) {
         had.add(id(lo.st));
         const st = clone(lo.st); Object.assign(st.members[i], clone(r.patch));
         const rk = repick ? Object.assign({ kind: baseKind, idx: baseIdx, way: baseKind === 'kqm' ? burstModeOf(state, baseRot.kq) || null : null }, lo.rk, { by: null }) : undefined;
-        jobs.push(bestOf(r, [{ st, own: true, moved: true, rk }], [Object.assign({}, r), PATCH[r.pid]]).catch(() => {})); });
+        jobs.push(bestOf(r, [{ st, own: true, moved: true, geared: true, rk }], [Object.assign({}, r), PATCH[r.pid]]).catch(() => {})); });
       if (!jobs.length) return;
       await Promise.all(jobs); soon();
     }
   };
-  // 한 줄 계산: 사이클 고르기 → 맞춤 → 값. own: 이 단계의 기본 장비로 이미 고른 사이클이라 맞춘 뒤에만 다시 본다
+  // 로테이션을 가르는 표시: 종류, KQM 후보 번호와 원소폭발을 기다리는 방식, 사이클. FIRST: 그 로테이션을 쓰는 첫 줄이 파티원의 주옵션까지 모두 맞춘 결과
+  const rotId = st => st.rotMode + (st.rotMode === 'kqm' ? (st.kqmSel || {})[teamKey(state)] + (st.burstMode || 'skip') : JSON.stringify(st.cycle || ''));
+  const baseId = rotId(fixRot(clone(state))), FIRST = new Map();
+  // 한 줄 계산: 사이클 고르기 → 맞춤 → 값. geared: 그 로테이션에 이미 맞춘 장비에서 출발한다. own: 이 단계의 기본 장비로 이미 고른 사이클이라 맞춘 뒤에만 다시 본다
   const work = async r => {
       if (recycle(r) && !r.own) r.st.cycle = await bestOrder(r.st, nowGear, r.st.cycle);
       if (refit) {
         // 이 캐릭터는 주옵션·원충·부옵션 전부, 파티원은 원충과 부옵션을 다시 맞춘다: 서포터가 페보니우스 같은 무기를 들면
         // 다른 파티원이 원충을 덜 써도 되는 이득까지 순위에 들어간다
         if (await skip(r)) r.pruned = true;
-        else if (heavy(r) || r.moved || r.st.cycle !== baseRot.order) { const o = await optimizeState(r.st, team, { tag: 'rank', warm: true, full: [i], slopes: base.slopes, freeMains: true, stopped });
-          team.forEach(j => { r.st.members[j].subs = o.subs[j]; r.st.members[j].mains = Object.assign({}, o.mains[j]); }); }
+        else if (heavy(r) || r.moved || r.st.cycle !== baseRot.order) { // 로테이션이나 사이클이 "현재" 줄과 다르면 파티원의 주옵션도 다시 고른다 (라이오슬리 6단계: 향릉에게 원충 모래가 필요한데 못 바꿔 −9%).
+          // 같은 로테이션을 쓰는 다음 줄은 그 결과에서 출발해 이 캐릭터만 다시 고른다
+          const id = rotId(r.st), other = id !== baseId && !r.geared, had = other && FIRST.get(id), f = had && await had;
+          const put = o => team.forEach(j => { r.st.members[j].subs = clone(o.subs[j]); r.st.members[j].mains = Object.assign({}, o.mains[j]); });
+          if (f) put(f);
+          const job = optimizeState(r.st, team, { tag: 'rank', warm: true, full: other && !f ? team : [i], slopes: (f || base).slopes, freeMains: true, stopped });
+          if (other && !had) FIRST.set(id, job.catch(() => null));
+          put(await job); }
         // 나머지는 작은 맞춤으로 이 캐릭터만 (2026-12-11, 계산 시간 약 1/3)
         else { const o = await quickState(r.st, i, { tag: 'rank', slopes: base.slopes, stopped, rec: r.rec });
           r.st.members[i].subs = o.subs; r.st.members[i].mains = Object.assign({}, o.mains); }
