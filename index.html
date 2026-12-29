@@ -1329,8 +1329,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 아를레키노: 나갈 때 E를 걸고(혈채 문양은 5초 뒤 강해짐) 서포터를 돌린 뒤, 돌아와서 강공격으로 거둠 → 생명의 계약이 30% 밑으로 떨어질 때까지 평타3 대시·평타4 대시 → E → 교체.
     //   고르기 +23%(+6%), 확인 +24%(+3%). 돌아와서 E부터 쓰고 이어 치면 -3%, 평타2 대시 +5%, 필드 10초 고정 +15%, 원소폭발 섞기는 차이 없음.
     //   2돌파부터는 문양이 걸리자마자 강해지므로(directive 2) 나가지 않고 바로 거둬서 한 번 더 친다. 2돌 +3%, 6돌 +6%(이게 없으면 2돌 0%, 6돌 -2%). 0~1돌에서는 걸리지 않는 줄.
-    arlecchino: {"step": ["while .tags.t0.directive == 1 { $ attack; }", "if .tags.t0.directive { $ charge; }",
-      "while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; }", "while .$.skill.cd > 0 && .$.skill.cd < 120 { $ attack; }", "if .$.skill.ready { $ skill; }",
+    //   0~1돌은 이 E를 사이클 맨 앞에서 쓴다(pre): 첫 사이클에도 서포터가 도는 동안 문양이 강해진다. 2돌부터는 걸고 바로 거두므로 E가 끝에 있고, 전투도 서포터로 시작한다(preCons).
+    arlecchino: {"pre": ["if .$.cons < 2 && .$.skill.ready { $ skill; }"], "preCons": 1, "step": ["while .tags.t0.directive == 1 { $ attack; }", "if .tags.t0.directive { $ charge; }",
+      "while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; }", "while .$.skill.cd > 0 && .$.skill.cd < 120 { $ attack; }", "if .$.cons >= 2 && .$.skill.ready { $ skill; }",
       "if .tags.t0.directive == 2 { $ charge; while .$.bolratio >= 0.3 { $ attack:3, dash, attack:4, dash; } }"], "reps": 1},
     // 호두: E(피안접무)부터 시작해 평타3 강공격 점프, 끝나기 직전(8.2초)에 원소폭발. 전에는 피안접무가 끝난 뒤에도 9초를 채우느라 스태미나를 기다리며 서 있었다.
     //   한운 원소폭발 중에는 평타1 강공격 점프 낙하 공격(KQM 한운 파티와 같음). 고르기 +24%(+12%), 확인 +28%(+4%). 평타2 +17%, 원소폭발 없이 +19%, 원소폭발 먼저 +4%.
@@ -1637,7 +1638,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const plunge = m => ['  if .$.burst.ready { $ burst; }', '  let x = f();', `  while ${XY} && f() - x < ${m} {`, ...(e ? ['if .$.skill.ready { $ skill; }'] : []).concat(hit).map(l => '    ' + l), '  }'];
     return mode === 'first' ? [`if ${XY} {`, ...plunge(780), '} else {', ...orig(n).map(l => '  ' + l), '}'] : [`if ${XY} {`, ...plunge(480), '}', ...orig(Math.max(300, n - 360))];
   }
-  // pre가 있으면 사이클 맨 앞, 서포터보다 먼저 한다 (예: 마비카 E)
+  // pre가 있으면 사이클 맨 앞, 서포터보다 먼저 한다 (예: 마비카 E). preCons: 낮은 돌파에서만 하므로 전투를 서포터로 시작한다 (아를레키노)
   // reps가 있으면 시간 대신 step을 정해진 횟수만큼 반복한다 (예: 산드로네 E·강공격 3회)
   function driverLines(k, fieldSec, put, xianyun, late, reps) {
     const raw = block(k).step || DEF_STEP, fix = l => sub(l, k).map(put);
@@ -1678,7 +1679,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const d = opt.driverIdx;
     const sup = team.map((m, i) => i).filter(i => i !== d);
     const first = team[sup.length ? sup[0] : d].gc;
-    const main = team[d].gc, gcs = team.map(m => m.gc), hex = isHex(gcs), pre = sub(block(main).pre || [], main), L = [`active ${pre.length ? main : first};`, 'while 1 {', ...(pre.length ? [`  # ${team[d].ko || main} (서포터보다 먼저)`, ...pre.map(l => '  ' + l)] : [])];
+    const main = team[d].gc, gcs = team.map(m => m.gc), hex = isHex(gcs), pre = sub(block(main).pre || [], main), L = [`active ${pre.length && !block(main).preCons ? main : first};`, 'while 1 {', ...(pre.length ? [`  # ${team[d].ko || main} (서포터보다 먼저)`, ...pre.map(l => '  ' + l)] : [])];
     const counts = byCount(main, gcs), reps = counts ? opt.time || block(main).reps : 0, field = !counts && opt.time || opt.field;
     const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '').split(W).join(hasEle(gcs, 'hydro') ? '' : ':5, dash');
     sup.forEach((i, n) => {
