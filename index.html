@@ -948,7 +948,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       aratakiitto: { step: ["if .$.burst.ready { $ attack, burst[prestack=1]; }", "if .$.skill.ready { $ skill; }", "$ attack:4, charge:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       arlecchino: { step: ["if .$.skill.ready { $ skill, charge; }", "$ attack:3, dash;"], support: ["if .$.skill.ready { $ skill, charge; }"] },
       baizhu: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill, attack; }", Q] },
-      barbara: { support: ["if .$.skill.ready { $ skill, attack; }"] },
+      barbara: { support: ["if .$.skill.ready { $ skill; }"] },
       beidou: { step: ["if .$.skill.ready { $ skill[counter=1]; }", "if .$.burst.ready { $ burst; }", "$ attack:5;"], support: ["if .$.skill.ready { $ skill[counter=1]; }", Q] },
       bennett: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:2;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       candace: { support: ["if .$.skill.ready { $ skill, attack; }", Q] },
