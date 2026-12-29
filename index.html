@@ -1424,9 +1424,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 라이오슬리: 6돌은 E 상태에서 평타 5타 → 강화된 강공격(두 번 나감), 상태가 끝나면 지금처럼 평타 3타 → 강공격. 6돌 +25.7(+8.8)
     wriothesley: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }",
       `if .$.cons >= 6 && .$.status.wriothesley-e { ${N_C(5)} } else { ${N_C(3)} }`]},
-    // 호두: 1돌부터 피안접무 중 강공격이 스태미나를 안 쓰므로 평타2 강공격 대시. 1돌 +11.1(+0.4) · 2돌 +9.8(-0.2) · 4돌 +9.9(-0.2) · 6돌 +11.3(-0.2)
+    // 호두: 1돌부터 피안접무 중 강공격이 스태미나를 안 쓰므로 평타2 강공격 대시, 스태미나가 80 이하로 줄면 대시 대신 점프. 1돌 파티 25개(장비 맞춤) +3.3(-0.1~+13.0)
     hutao: {"step": ["while !.$.skill.ready { $ attack; }", "$ skill;", "let t = f();",
-      "while f() - t < 490 { if .$.status.xianyun-airborne-buff { $ attack, charge, jump, low_plunge; } else if .status.ssw-airborne-buff { $ attack:3, charge, dash; } else if .$.cons >= 1 { $ attack:2, charge, dash; } else { $ attack:3, charge, jump" + J + "; } }",
+      "while f() - t < 490 { if .$.status.xianyun-airborne-buff { $ attack, charge, jump, low_plunge; } else if .status.ssw-airborne-buff { $ attack:3, charge, dash; } else if .$.cons >= 1 { if .stam > 80 { $ attack:2, charge, dash; } else { $ attack:2, charge, jump; } } else { $ attack:3, charge, jump" + J + "; } }",
       "if .$.burst.ready { $ burst; }"], "reps": 1},
     // 한운: E를 3단까지 뛰고 낙하(1단의 3배). 0~5돌은 평타1 강공격 점프, 6돌은 원소폭발 뒤 16초 동안 쿨타임 없는 E(8번)를 3단 낙하로 이어 쓰고 나머지는 평타. 0돌 +7.0(-2.0) · 1돌 +5.3(-2.6) · 2돌 +7.1(-6.1) · 4돌 +7.7(-0.1) · 6돌 +15.4(-3.3)
     xianyun: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready || .$.status.xianyun-c6 { $ skill:3, high_plunge; }",
