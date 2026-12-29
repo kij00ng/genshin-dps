@@ -1002,7 +1002,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       lisa: { support: ["if .$.skill.ready { $ skill[hold=1]; }", Q] },
       lohen: { step: ["if .$.burst.ready && .$.masterstroke { $ burst; }", "if .$.skill.ready { $ skill; }", "if .$.masterstroke { $ attack, charge; } else { $ attack; }"], support: ["if .$.skill.ready { $ skill; }", Q] },
       lyney: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim;"], support: ["if .$.skill.ready { $ skill; }", Q, "$ aim;"] },
-      mavuika: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "if .$.nightsoul.state { $ charge:2, dash; } else { $ attack; }"] },
+      mavuika: { step: ["if .$.skill.ready { if .$.burst.ready { $ skill; } else { $ skill[hold=1]; } }", "if .$.burst.ready { $ burst; }", "if .$.nightsoul.state { $ charge:2, dash; } else { $ attack; }"] },
       mika: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:4;"], support: [Q, "if .$.skill.ready { $ skill[hold=1]; }"] },
       // 미탸 서브: 짧은 E(안정 융합로)만. 원소폭발을 빼면 산드로네·야에·오데트 +1.3%, 로엔·야에·오데트 +1.6% (2026-11-29, v24 엔진)
       mitya: { support: ["if .$.skill.ready { $ skill; }"] },
