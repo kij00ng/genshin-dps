@@ -1498,8 +1498,6 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   //   130명을 0돌·6돌로 훑어 고르고, 안 쓴 파티 18개로 확인했다(사이트처럼 서포터 순서·묶음·메인 시간을 고름).
   //   숫자는 전 블록 대비 평균 %(최저). 도구·파티·결과는 work/block-test/seq/, 떨어진 것은 docs/site/cons-cycle.md.
   Object.entries({
-    // 방랑자: 떠 있는 동안 메인처럼 치고 떨어지기 직전에 원소폭발. 0돌 +10.7(+0.0) · 6돌 +48.1(+0.0)
-    wanderer: {"supportAlt": ["if .$.skill.ready { $ attack, skill; }", "let $u = f();", "while .$.skydweller-points > 3 && f() - $u < 900 { if .$.normal < 3 { $ attack; } else if .$.mods.wanderer-a4 { $ dash; } else { $ charge; } }", "if .$.burst.ready { $ burst; } else if .$.skydweller-points > 0 { $ skill; }", Q]},
     // 말라니: 물기 2번(6돌 4번) → E로 밤혼을 끝냄 → 원소폭발. 0돌 +4.9(+0.0) · 6돌 +24.3(+0.0)
     mualani: {"supportAlt": ["if .$.skill.ready {", "  $ skill;", "  let h = 2; if .$.cons >= 6 { h = 4; }", "  let b = 0;", "  while .$.nightsoul.state && b < h { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }", "  if .$.nightsoul.state { $ skill; }", "}", Q]},
     // 키니치: 기본이 E 뒤 2타(원소폭발 없음), 다른 묶음은 밤혼이 끝날 때까지 치고 원소폭발. 0돌 +23.7(-0.9) · 6돌 +112.1(+46.1)
@@ -1575,7 +1573,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
      없으면 원소폭발을 반대로 한다: 쓰던 서포터는 원소폭발 줄을 빼고, 안 쓰던 서포터는 supportQ(없으면 블록 맨 뒤에 원소폭발)를 쓴다 */
   const isQ = l => l.startsWith(Q);
   const supportOf = (k, hex, flip) => { const ls = hex && block(k).supportHex || block(k).support || DEF_SUPPORT;
-    return !flip || !flip.includes(k) ? ls : block(k).supportAlt || (ls.some(isQ) ? ls.filter(l => !isQ(l)) : block(k).supportQ || [...ls, Q]); };
+    return !flip || !flip.includes(k) || (!block(k).supportAlt && ls.every(isQ)) ? ls : block(k).supportAlt || (ls.some(isQ) ? ls.filter(l => !isQ(l)) : block(k).supportQ || [...ls, Q]); };
   // 다르게 움직일 수 있는 서포터: 다른 묶음이 없으면, 원소폭발만 하는 블록과 원소폭발을 조건에 맞춰 직접 쓰는 블록(오데트·피슬)은 뺀다
   const canFlip = (k, hex) => { const ls = supportOf(k, hex); if (block(k).supportAlt) return true; return ls.some(isQ) ? !ls.every(isQ) : !ls.some(l => /\bburst\b/.test(l.replace(/\.\$\.burst/g, ''))); };
   // 이 운명의 자리에서 원소폭발을 쓰는 묶음인지(화면 안내용): 운명의 자리 조건으로 나뉜 갈래 가운데 실제로 도는 쪽만 본다
