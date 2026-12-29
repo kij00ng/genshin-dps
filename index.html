@@ -3153,15 +3153,7 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
-    ${rot.kind === 'assemble' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0">${rot.order
-      ? cycleNote(rot) : '서포터 순서, 원소폭발을 쓸 서포터, 메인 딜러가 공격하는 시간은 계산할 때 파티 DPS가 가장 높은 것으로 정합니다.'}</div>` : ''}
-    ${rot.kind === 'assemble' && state.rotMode === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0"><b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만듭니다.<br>
-      · 한 사이클에서 ${preKo() ? `1번 칸 메인 딜러(${esc(CH[state.members[state.driver].gc].ko)})가 먼저 ${preKo()}만 쓰고 나갑니다. 그다음 ` : ''}서포터 3명이 차례로 자기 블록을 한 번씩 쓰고, 이어서 1번 칸 메인 딜러가 정해진 시간(또는 횟수)만큼 공격합니다. 이 사이클을 반복합니다.<br>
-      · 서포터 순서, 서포터마다 원소폭발을 쓸지(딜러가 서포터일 때는 짧게 치고 나갈지 더 오래 칠지), 메인 딜러가 공격하는 시간은 파티마다 정합니다. 지금 장비와 운명의 자리로 짧게 계산해 보고 파티 DPS가 가장 높은 것을 씁니다.<br>
-      · 캐릭터별로 메인 딜러 블록과 서포터 블록이 따로 있으며, 해당 블록은 캐릭터의 스킬 효과와 KQM 파티에서 그 캐릭터를 가장 많이 쓰는 방식을 참고해 만들었습니다.<br>
-      · 원소폭발이 필요한 캐릭터는 준비돼 있으면 바로 쓰고, 에너지가 6 이하로 모자라거나 쿨타임이 2초 안에 끝나면 최대 2초까지 기다렸다가 씁니다.<br>
-      · 정해진 시간만큼 공격하는 메인 딜러는, 바로 다음 차례인 서포터의 원소폭발이 5초 안에 돌아오면 최대 5초까지 더 공격합니다.<br>
-      · 메인 딜러는 캐릭터 카드의 ▲▼로 1번 칸에 올려 바꿀 수 있습니다. 2·3·4번 칸의 순서는 로테이션에 영향을 주지 않습니다. ${autoNotes()}</div>${similarTeams()}` : ''}
+    ${rot.kind === 'assemble' && state.rotMode === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0"><b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만듭니다. 1번 칸이 메인 딜러이고, 서포터 순서는 자동으로 정합니다. ${autoNotes()}</div>${similarTeams()}` : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -3264,16 +3256,6 @@ function similarTeams() {
 }
 window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--hydro);color:var(--hydro)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
-// 메인 딜러가 서포터보다 먼저 하는 행동(블록의 pre, 예: 마비카 E). 없으면 빈칸
-const preKo = () => { const l = ((ROT.BLOCKS[state.members[state.driver].gc] || {}).pre || []).join(' ');
-  return [[/\$ skill\b/, '원소전투 스킬'], [/\$ burst\b/, '원소폭발']].filter(x => x[0].test(l)).map(x => x[1]).join(', '); };
-// 이 파티에서 고른 사이클 (블록 기본값과 같은 것은 적지 않는다)
-function cycleNote(rot) {
-  const c = rot.order, ko = l => l.map(gc => esc(CH[gc].ko)), main = state.members[state.driver].gc, n = ROT.BLOCKS[main] && ROT.BLOCKS[main].reps;
-  const gcs = state.members.map(m => m.gc), no = c.s.filter(gc => !ROT.usesBurst(gc, state.members.find(m => m.gc === gc).cons, c.q, gcs));
-  return `${preKo() ? `서포터보다 먼저: <b>${ko([main])[0]} ${preKo()}</b> · ` : ''}서포터 순서: <b>${ko(c.s).join(' → ')}</b>${no.length ? ` · 원소폭발을 쓰지 않는 서포터: <b>${ko(no).join(', ')}</b>` : ''}${c.t == null ? '' : n
-    ? ` · 메인 딜러 공격: <b>${c.t}번 반복</b>(기본 ${n}번)` : ` · 메인 딜러 공격 시간: <b>${c.t}초</b>(기본 ${ROT.defaultField(main)}초)`}. 지금 장비와 운명의 자리로 짧게 계산해 보고 파티 DPS가 가장 높은 것으로 정했습니다.`;
-}
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
   return miss.length ? `<br><span style="color:var(--warn)">전용 블록이 없어 기본 블록을 쓰는 캐릭터: ${miss.join(', ')} (서포터는 원소전투 스킬 → 원소폭발, 딜러는 원소폭발·스킬·일반 공격)</span>` : '';
