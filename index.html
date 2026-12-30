@@ -628,6 +628,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   const J = '#J#';   // 점프 뒤에 붙이는 자리표시: 파티에 바람 캐릭터가 있으면(별 확산 높이 뛰기) 낙하 공격, 없으면 빈칸
   const P = '#P#';   // E 뒤에 붙이는 자리표시(바르카): 파티에 불·물·번개·얼음 캐릭터가 있으면 특수 E가 생기므로 ':2'(이어서 두 번), 없으면 빈칸
   const W = '#W#';   // E 뒤에 붙이는 자리표시(린네아 서포터): 파티에 물 캐릭터가 없으면 달 결정이 없어서 ':5, dash'(이어 눌러 큰 한 방), 있으면 빈칸
+  const F = '#F#';   // E 뒤에 붙이는 자리표시(두린): 증발·융해가 되는 파티(물·얼음 캐릭터가 있고 번개·풀 캐릭터와 바람 메인이 없음)면 ', attack'(E 뒤 평타 = 두린의 증발·융해가 강해지는 형태), 아니면 ':2'(E 두 번 = 과부하·연소·불 확산·불 결정으로 적 내성을 낮추는 형태)
+  const M = '#M#';   // E 뒤에 붙이는 자리표시(야호다 6돌): 노드크라이 캐릭터가 2명 이상이면 빈칸(플라스크가 찰 때까지 달림 = 6돌의 파티 치명타 효과), 아니면 ':2'(바로 한 번 더 눌러 끝냄)
   // 서포터 블록: 줄 배열. Q = 대기 후 원소폭발
   const B = {
     // ---- 물 ----
@@ -725,7 +727,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     varka:             { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack:4;'], field: 12 },
     sethos:            { support: ['if .$.skill.ready { $ skill; }', Q], order: 2, step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', // 그림자 관통 사격(조준 홀드)은 원소 에너지를 써서, 늘 쓰면 원소폭발이 90초에 1번만 나온다.
                          // 에너지가 가득이고 원소폭발 쿨타임이 3초 넘게 남았을 때만 쓴다 (+9~24%)
-                         'if .$.status.sethos-burst { $ attack; } else if .$.energy >= .$.energymax && .$.burst.cd > 180 { $ aim[hold=2]; } else { $ attack; }'], field: 10 },
+                         'if .$.status.sethos-burst { $ attack; } else if .$.burst.cd > 180 && (.$.energy >= .$.energymax || (.$.cons >= 6 && .$.energy >= 40)) { $ aim[hold=2]; } else { $ attack; }'], field: 10 },   // 6돌은 쏜 만큼 에너지가 돌아와서(15초에 한 번) 40부터 쏜다: +2.0%(2026-12-30)
     tighnari:          { step: ['if .$.skill.ready { $ skill, aim:3; }', 'if .$.burst.ready { $ burst; }', '$ aim;'], field: 10 },
     klee:              { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack, charge;'], field: 10 },
     yumemizukimizuki:  { support: ['if .$.skill.ready { $ skill; }', Q], order: 5, step: ['if .$.skill.ready { $ attack, skill; }', 'if .$.burst.ready { $ burst; }', '$ attack:2, charge;'], field: 8 },
@@ -902,7 +904,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       neuvillette: { support: ["if .$.skill.ready { $ skill; }", Q, "$ charge;"] },
       nicole: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"] },
       ningguang: { support: [Q, "if .$.skill.ready { $ skill; }"] },
-      noelle: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack;"], support: ["if .$.skill.ready { $ skill; }", "$ attack:2;", Q] },
+      noelle: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       ororon: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"] },
       qiqi: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"], support: ["if .$.skill.ready { $ skill; }"] },
       razor: { support: ["if .$.skill.ready { $ skill; }"] },
@@ -935,7 +937,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       xingqiu: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"] },
       xinyan: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"] },
       yaemiko: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"], support: ["if .$.skill.ready { $ skill; $ skill; $ skill; }"] },
-      yanfei: { support: ["if .$.skill.ready { $ skill; }", "$ attack:2;", Q] },
+      yanfei: { support: ["if .$.skill.ready { $ skill; }", Q] },
       yaoyao: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"] },
       yelan: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack;"] },
       yoimiya: { support: ["if .$.skill.ready { $ skill; }", "$ attack:2;", Q] },
@@ -949,7 +951,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 지금 블록과 같은 파티·시드로 비교했고, 99% 이상이면 특성 블록을 쓴다(같은 수준이면 실제 운용에 가까운 쪽).
     Object.entries({
       aino: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
-      albedo: { support: ["if .$.skill.ready { $ skill, attack; }"] },
+      albedo: { support: ["if .$.skill.ready { $ skill; }"] },
       alhaitham: { support: ["if .$.skill.ready { $ skill[hold=1], low_plunge[short=1]; }", Q] },
       aloy: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim[weakspot=1];"] },
       alyosha: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
@@ -960,7 +962,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       barbara: { support: ["if .$.skill.ready { $ skill; }"] },
       beidou: { step: ["if .$.skill.ready { $ skill[counter=1]; }", "if .$.burst.ready { $ burst; }", "$ attack:5;"], support: ["if .$.skill.ready { $ skill[counter=1]; }", Q] },
       bennett: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:2;"], support: ["if .$.skill.ready { $ skill; }", Q] },
-      candace: { support: ["if .$.skill.ready { $ skill, attack; }", Q] },
+      candace: { support: ["if .$.skill.ready { $ skill; }", Q] },
       charlotte: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill, attack; }", Q] },
       chasca: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, aim:4, aim[bullets=4]; }", "$ attack;"], support: ["if .$.skill.ready { $ skill, aim:4, aim[bullets=4]; }", Q] },
       chevreuse: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1]; }", "$ attack:3;"], support: [Q, "if .$.skill.ready { $ skill[hold=1]; }"] },
@@ -975,11 +977,12 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       diluc: { support: ["if .$.skill.ready { $ skill; }", Q] },
       diona: { support: ["if .$.skill.ready { $ skill; }", Q] },
       dori: { support: ["if .$.skill.ready { $ skill; }", Q] },
-      durin: { step: ["if .$.skill.ready { $ skill:2; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill:2; }", Q] },
+      durin: { step: ["if .$.skill.ready { $ skill:2; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill" + F + "; }", Q] },
       emilie: { support: [Q, "if .$.skill.ready { $ skill, attack; }"] },
       escoffier: { support: ["if .$.skill.ready { $ skill; }", Q] },
       eula: { support: ["if .$.skill.ready { $ skill; }", Q] },
-      faruzan: { support: ["if .$.skill.ready { $ skill, aim; }", Q] },
+      // 파루잔: 6돌은 바람 소용돌이가 저절로 생겨서 조준 사격을 하지 않는다
+      faruzan: { support: ["if .$.skill.ready { $ skill; if .$.cons < 6 { $ aim; } }", Q] },
       fischl: { step: ["if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; }"] },
       flins: { support: ["if .$.skill.ready { $ skill, attack; }", Q] },
       freminet: { support: ["if .$.skill.ready { $ skill; }", Q] },
@@ -991,7 +994,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       ifa: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "if .$.nightsoul.state { $ charge; } else { $ attack; }"] },
       illuga: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       ineffa: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
-      jahoda: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim[weakspot=1];"], support: ["if .$.skill.ready { $ skill; }", Q] },
+      jahoda: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ aim[weakspot=1];"], support: ["if .$.skill.ready { if .$.cons >= 6 { $ skill" + M + "; } else { $ skill:2; } }", Q] },
       jean: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       kachina: { support: ["if .$.skill.ready { $ skill; }", Q] },
       kaedeharakazuha: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=1], high_plunge; }", "$ attack:3, charge;"], support: ["if .$.skill.ready { $ skill, high_plunge; }", Q] },
@@ -1005,7 +1008,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       kujousara: { support: ["if .$.skill.ready { $ skill, aim; }", Q] },
       kukishinobu: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:4;"], support: [Q, "if .$.skill.ready { $ skill; }"] },
       lanyan: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill:2; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill:2; }", Q] },
-      lauma: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready && .dew > 0 { $ skill[hold=1]; } else if .$.skill.ready { $ skill; }", "$ attack:3;"], support: ["$ attack;", "if .$.skill.ready && .dew > 0 { $ skill[hold=1]; } else if .$.skill.ready { $ skill; }", Q] },
+      // 라우마: 앞 캐릭터의 마지막 행동이 이슬을 쓰기 전에 이슬이 있다고 판정하면 홀드 E에서 멈추므로, 교체해 들어온 뒤에 본다 ($ swap)
+      lauma: { step: ["$ swap;", "if .$.burst.ready { $ burst; }", "if .$.skill.ready && .dew > 0 { $ skill[hold=1]; } else if .$.skill.ready { $ skill; }", "$ attack:3;"], support: ["$ swap;", "if .$.skill.ready && .dew > 0 { $ skill[hold=1]; } else if .$.skill.ready { $ skill; }", Q] },
       layla: { support: [Q, "if .$.skill.ready { $ skill; }"] },
       linnea: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ aim[weakspot=1];"], support: ["if .$.skill.ready { $ skill; }", Q, "$ aim;"] },
       lisa: { support: ["if .$.skill.ready { $ skill[hold=1]; }", Q] },
@@ -1026,16 +1030,16 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       nicole: { support: ["if .$.skill.ready { $ skill; }", Q] },
       nilou: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, attack:3; }", "$ attack;"], support: ["if .$.skill.ready { $ skill, attack:2, skill; }"] },
       ningguang: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, dash; }", "$ attack, charge;"], support: ["if .$.skill.ready { $ skill, dash; }", Q] },
-      odette: { step: ["if .$.burst.ready { $ burst; if .$.skill.ready { $ skill; } } else if .$.skill.ready { $ skill; if .$.skill.ready { $ skill; } }", "$ attack:2;"], support: ["if .$.burst.ready { $ burst; if .$.skill.ready { $ skill; } } else if .$.skill.ready { $ skill; if .$.skill.ready { $ skill; } }"] },
+      odette: { step: ["if .$.burst.ready { $ burst; if .$.skill.ready { $ skill; } } else if .$.skill.ready { $ skill; if .$.skill.ready { $ skill; } }", "$ attack:2;"], support: ["if .$.burst.ready { if .$.cons >= 1 && .$.cons < 6 && .$.skill.ready { $ skill; } $ burst; if .$.skill.ready { $ skill; } } else if .$.skill.ready { $ skill; if .$.skill.ready { $ skill; } }"] },
       ororon: { support: ["if .$.skill.ready { $ skill; }", Q] },
       prune: { support: ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }"] },
       raidenshogun: { support: ["if .$.skill.ready { $ skill; }", Q] },
       razor: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3, dash;"] },
       rosaria: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:4;"], support: ["if .$.skill.ready { $ skill; }", Q] },
-      // 산드로네 메인 (2026-11-29): E로 해독력을 낮추고 바로 강공격(빔 전부) × 3, 강공격 뒤 원소폭발이 있으면 사용.
+      // 산드로네 메인 (2026-11-29): E로 해독력을 낮추고 바로 강공격(빔 전부) × 3. 원소폭발은 두 번째 E 바로 뒤에 쓴다(그 E로 「정제된 전술」이 10스택까지 쌓임).
       //   강공격을 2초 고정으로 반복하던 블록보다 산드로네·야에·오데트·미탸 +15.9%, 산드로네·오데트·미탸·발레리 +17.8%.
       //   빔 수: 0단계 3발(최대), 1~5단계 4발(6발보다 1단계 +10%·4단계 +4%), 6단계 6발(4발보다 +2%)
-      sandrone: { step: ["if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.burst.ready { $ burst; }"], reps: 3, support: ["if .$.skill.ready { $ skill; }", Q] },
+      sandrone: { step: ["$ skill;", "if i >= 1 && .$.burst.ready { $ burst; }", "if .$.cons >= 1 && .$.cons < 6 { $ charge[beams=4]; } else { $ charge; }"], reps: 3, support: ["if .$.skill.ready { $ skill; }", Q] },
       sangonomiyakokomi: { support: ["if .$.skill.ready { $ skill; }", Q] },
       sayu: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill[hold=600]; }", "$ attack:2;"], support: ["if .$.skill.ready { $ skill[short_hold=1]; }", Q] },
       sethos: { support: ["if .$.skill.ready { $ skill; }", Q] },
@@ -1043,9 +1047,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       shikanoinheizou: { support: ["if .$.skill.ready { $ skill; }", Q] },
       sigewinne: { support: ["if .$.skill.ready { $ skill, dash; }", Q] },
       skirk: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3;"] },
-      sucrose: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, dash; }", "$ attack:3;"], support: ["$ attack;", "if .$.skill.ready { $ skill, dash; }", Q] },
+      sucrose: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill, dash; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill, dash; }", Q] },
       tartaglia: { step: ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"], support: [Q, "if .$.skill.ready { $ skill; }"] },
-      thoma: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill, attack; }", Q] },
+      thoma: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:3;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       tighnari: { step: ["if .$.skill.ready { $ skill, aim; }", "if .$.burst.ready { $ burst; }", "$ aim:2;"], support: ["if .$.skill.ready { $ skill, aim; }", Q] },
       travelercryo: { step: ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack:2, charge;"], support: ["if .$.skill.ready { $ skill; }", Q] },
       travelerdendro: { support: ["if .$.skill.ready { $ skill; }", Q] },
@@ -1165,7 +1169,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 순서를 바꾸고 일반 공격 묶음을 attack:3(으)로. +5.4% / +1.5%
     nicole: {"step": ["if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack:3;"]},
     // 원소전투 스킬·원소폭발 순서를 바꿈. +4.0% / +1.4% / +4.5% / +0.3%
-    durin: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill:2; }", "$ attack:3;"]},
+    //   1돌부터는 E 뒤에 평타(증발·융해와 자기 원소폭발이 강해지는 형태): 1돌 +6.7% · 2돌 +6.6% · 6돌 +13.3%, 0돌은 +0.4%라 그대로 (2026-12-30)
+    durin: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { if .$.cons >= 1 { $ skill, attack; } else { $ skill:2; } }", "$ attack:3;"]},
     // 일반 공격 묶음: attack:2, charge. +4.4% / +0.5%
     barbara: {"step": ["if .$.skill.ready { $ skill; }", "$ attack:2, charge;"]},
     // 원소전투 스킬·원소폭발 순서를 바꿈. +2.2% / +1.2%
@@ -1281,8 +1286,10 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 베스나: E(변신) → 바람검을 쓸 수 있으면 바람검, 없으면 원소폭발, 그것도 없으면 강공격(바람깃 2개 = 검기 반 번)을 3단계 3회를 다 쓸 때까지.
     //   = E·E·E·Q·E·강·강·E·강·강·E (유튜브 이성백 「1분 압축 베스나 사용법」, 베르테일 명전 29만 사이클과 같은 순서).
     //   예전 블록(E·Q·평타 12초) 대비 오데트·파루잔·보댜니차 파티 +1.5%. 강공격을 사이사이 끼우는 순서(E·강·E·강·E·Q…)는 -0.4%
+    //   6돌은 3단계 바람검을 쓸 때마다 이어지는 일반 공격(바람검·변이)을 바로 넣는다: 새 파티 +3.6%(최저 -8.1%), 훑기 +5.2% (2026-12-30)
     vesna: {"step": ["let vk = 0;", "while .$.skill.ready == 0 && vk < 40 { wait(6); vk = vk + 1; }", "if .$.skill.ready { $ skill; }",
-      "while .$.lv3_left > 0 { if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }"], "reps": 1},
+      "while .$.lv3_left > 0 { if .$.status.vesna-c6-transpose { $ attack; } else if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }",
+      "if .$.status.vesna-c6-transpose { $ attack; }"], "reps": 1},
     // 미탸: 꾹 E(과부하 융합로) → 비콘이 있으면 특수 강공격, 없으면 원소폭발(비콘 3), 그것도 없으면 평타. 필드 9초.
     //   파티 칸 순서에 기대는 사이클(첫 서포터 뒤에 E를 짧게 눌러 두고 6초 안에 돌아와 바꾸기, 14.8만)은 쓰지 않는다(사용자 지정).
     //   예전 블록(원소폭발 → 꾹 E → 강공격, 12초) 대비 오데트·발레리·설탕 파티 +14.6% (11.7만 → 13.4만, 같은 엔진 v28)
@@ -1322,11 +1329,12 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   원소폭발을 쓴 뒤에는 12초가 지나도 봉인이 풀리고 섬멸 2번을 쓸 때까지 남는다. 동작이 긴 섬멸 3은 시간이 남았을 때만 쓴다 (영상의 숙련자들도 섬멸 2까지만 씀).
     //   v42에서 섬멸 3번을 잇달아 다 쓰던 블록보다 고를 때 쓴 8파티 +1.9%(최저 -1.4%), 안 쓴 22파티 +1.9%(최저 -3.2%). 섬멸 3을 아예 빼면 +0.4%, 11초는 +0.0%.
     //   v48에서 14가지(평타 2·3·4타마다 대시, 원소폭발 전에 평타 3타, 섬멸 2번·3번, 필드 10~13초)를 12파티에서 다시 비교했지만 모두 평균 -0.4~-2.7%라 그대로 둠. 봉인은 약 3초 만에 깨지고, E는 바퀴마다 쓴다.
+    //   6돌은 홀드 E 뒤의 짧은 E가 섬멸 3단(250%)이 되고 봉인이 풀리면 사라지므로, 원소폭발 바로 뒤 봉인 중에 쓴다(원소폭발이 없으면 바로). 장비 맞춤 8파티 +10.5%(+0.3~+23.7, 내린 파티 없음) (2026-12-30)
     anastasya: {"support": ["if .$.triumph { $ swap; }", "if .$.skill.ready { $ skill; }", Q], "order": 1,
       "stay": n => `.$.selfsealed && .$.status.anastasya-new-world < ${190 + n}`,
       "step": ["if .$.skill.ready && !.$.honor { $ skill[hold=1]; }",
-        "if .$.burst.ready && .$.honor { $ burst, attack; let n = 0; while .$.honor && (.$.sealed || (.$.doom && n < 2)) { if .$.doom && n < 2 { $ skill, attack:2; n = n + 1; } $ attack; } }",
-        "if .$.honor && .$.doom { $ skill; }", "$ attack;"], "field": 12},
+        "if .$.burst.ready && .$.honor { $ burst, attack; if .$.status.anastasya-c6-honor-tap { $ skill, attack:2; } let n = 0; while .$.honor && (.$.sealed || (.$.doom && n < 2)) { if .$.doom && n < 2 { $ skill, attack:2; n = n + 1; } $ attack; } }",
+        "if .$.status.anastasya-c6-honor-tap { $ skill; }", "if .$.honor && .$.doom { $ skill; }", "$ attack;"], "field": 12},
     // ---- 메인 딜러 6명 다시 짜기 (2026-12-25, 엔진 v42) ----
     //   자동 블록이 같은 파티·장비의 KQM 로테이션보다 많이 낮던 순서(work/block-test/kqm-gap.mjs)로 골랐다. 파티 목록 six-teams.json, 후보 six.mjs.
     //   고르기 = KQM에서 많이 쓰인 10파티, 확인 = 고를 때 안 쓴 KQM 14파티 + KQM에 없는 무작위 10파티. 숫자는 전 블록 대비 평균(최저).
@@ -1380,8 +1388,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
       `while f() - t < lim || (${XY} && f() - t < 600) { if ${XY} { ${XP} } else if .$.status.freminet-pers-time { $ attack:2, skill; } else if .$.skill.ready { $ skill; } else { $ attack:2; } }`], "reps": 1},
     // 유라: 원소폭발이 있을 때만 KQM 순서로 다 치고(E 평타1, 원소폭발, 평타4, 꾹 E, 평타4 대시 평타2), 없으면 E 평타4만(E가 1.5초 안에 돌아오면 평타를 치며 기다림). 한운 버프가 있으면 버프가 끝날 때까지 낙하와 꾹 E.
     //   고르기 +14%(-2%), 확인 +18%(-0%). 한운 낙하 없이 +5%.
+    //   2돌부터는 홀드 E의 쿨타임이 짧아서 끝에 E를 한 번 더 쓴다: 새 파티 +1.5%(최저 -1.7%), 훑기 2돌 +1.5% · 6돌 +0.9% (2026-12-30)
     eula: {"step": [`if ${XY} { if .$.burst.ready { $ burst; } while ${XY} { if .$.skill.ready { $ skill[hold=1]; } else { ${XP} } } $ attack; if .$.skill.ready { $ skill; } }`
-      + " else if .$.burst.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; } else { while !.$.skill.ready && .$.skill.cd < 90 { $ attack; } if .$.skill.ready { $ skill; } $ attack:4; }"], "reps": 1},
+      + " else if .$.burst.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; if .$.cons >= 2 && .$.skill.ready { $ skill; } } else { while !.$.skill.ready && .$.skill.cd < 90 { $ attack; } if .$.skill.ready { $ skill; } $ attack:4; }"], "reps": 1},
     // 야에 미코: E 3번(사이에 평타1) → 평타1 원소폭발 → E 3번 다시 → 평타1 → 교체. 전에는 필드 12초를 평타로 채웠다. 고르기 +16%(+6%), 확인 +15%(-2%). 끝에 평타2 강공격 대시 +8%, 두 번 +5%.
     yaemiko: {"step": ["if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill; }", "if .$.burst.ready { $ attack, burst, skill, attack, skill, attack, skill; }",
       `while ${XY} { ${XP} }`, "$ attack;"], "reps": 1},
@@ -1395,17 +1404,17 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   원소폭발을 쓸지는 그대로 두었다. 숫자는 안 쓴 파티 평균(최저).
     //   넣지 않음: 야란 원소폭발 먼저(+1.8%, 오름 27/내림 17), 모나 강공격 → 평타(+1.8%, 최저 -10.5% 말라니·마비카·모나), 행추 평타 먼저(+1.6%, 무작위 -0.9%), 리사(새 파티 -0.4%), 닐루 E 4번(절반이 내림).
     // 콜롬비나: 원소폭발 동안 E가 돌아오면 한 번 더. +2.5%(-0.5%)
-    columbina: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill, attack; }"]},
+    columbina: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }"]},
     // 라이덴: 원소폭발을 쓰고 바로 나가던 것을 평타 4타까지 치고 나감(에너지 회복 포함). +5.7%(-7.8%). 8타 +7%(-14%).
     raidenshogun: {"support": ["if .$.skill.ready { $ skill; }", Q + "attack:4"]},
-    // 백출: E 평타 → 원소폭발. +1.7%(-8.3%)
-    baizhu: {"support": ["if .$.skill.ready { $ skill, attack; }", Q]},
-    // 디오나: 짧은 E → 꾹 E 평타, 원소폭발은 그 뒤. +2.4%(-9.5%)
-    diona: {"support": ["if .$.skill.ready { $ skill[hold=1], attack; }", Q]},
+    // 백출: E → 원소폭발
+    baizhu: {"support": ["if .$.skill.ready { $ skill; }", Q]},
+    // 디오나: 꾹 E → 원소폭발
+    diona: {"support": ["if .$.skill.ready { $ skill[hold=1]; }", Q]},
     // 샤를로트: 짧은 E → 꾹 E. +7.0%(-9.0%)
-    charlotte: {"support": ["if .$.skill.ready { $ skill[hold=1], attack; }"]},
-    // 나히다: 원소폭발 먼저 → E 평타 → 원소폭발(강공격 뺌). 안 쓴 48파티 +2.6%(최저 -2.8%)
-    nahida: {"support": ["if .$.skill.ready { $ skill, attack; }", Q]},
+    charlotte: {"support": ["if .$.skill.ready { $ skill[hold=1]; }"]},
+    // 나히다: E → 원소폭발 (일반 공격은 2026-12-30에 뺌)
+    nahida: {"support": ["if .$.skill.ready { $ skill; }", Q]},
     // 클로린드(서브 딜러): E만 쓰고 바로 나가던 것을 KQM 순서(E 2번, 평타3, E, 평타1)까지 침. 무작위 12파티 +11%(-9.5%). 밤 순찰이 끝날 때까지는 +17%지만 최저 -14%.
     clorinde: {"support": ["if .$.skill.ready { $ skill:2, attack:3, skill, attack; }", Q]},
     // ---- 엔진 v45에서 규칙이 바뀐 캐릭터 (2026-12-25, 비교 도구 work/block-test/role-grid.mjs, 후보 v45-cands.mjs) ----
@@ -1481,8 +1490,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     shenhe: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill[hold=1]; }"]},
     // 린네아: 물 캐릭터가 없으면 달 결정이 없으므로 E를 5번 이어 눌러 큰 한 방, 있으면 한 번. 맨 뒤의 조준 사격은 뺌. 아래 숫자는 물이 없는 파티, 물이 있는 파티는 0돌 +5.7(-1.2) · 6돌 +3.6(-3.5). 0돌 +41.0(+15.3) · 2돌 +81.9(+31.2) · 6돌 +130.5(+49.7)
     linnea: {"support": ["if .$.skill.ready { $ skill" + W + "; }", Q]},
-    // 감우: 2돌부터 E 2번. 2돌 +2.9(-4.4) · 6돌 +3.5(-8.6)
-    ganyu: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "$ aim;"]},
+    // 감우: 2돌부터 E 2번. 2돌 +2.9(-4.4) · 6돌 +3.5(-8.6). 조준 사격은 E 뒤에 차지 없이 바로 쏘는 6돌만 (빼면 6돌 -4.4)
+    ganyu: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.skill.ready { $ skill; }", "if .$.cons >= 6 { $ aim; }"]},
     // 나비아: E가 두 번 쌓인다. 0돌 +5.6(-7.4) · 6돌 +9.3(-8.2)
     navia: {"support": ["if .$.skill.ready { $ skill[hold=1]; }", Q, "if .$.skill.ready { $ skill[hold=1]; }"]},
     // 데히야: 2돌 +3.3(-3.4) · 6돌 +3.2(-1.3)
@@ -1499,7 +1508,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 자백: 달 변환 모드에서 E를 다시 쓴다. 사이의 평타는 E가 다시 찰 시간. 0돌 +13.6(-2.7) · 1돌 +39.6(+12.9) · 6돌 +83.6(+27.8)
     zibai: {"support": ["if .$.skill.ready { $ skill; }", "if .$.skill.ready { $ skill; }", "$ attack:2;", Q, "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }", "$ attack:2;", "if .$.skill.ready { $ skill; }"]},
     // 베스나: 1돌부터. E로 변신한 뒤 바람검(E)을 쓸 수 있으면 쓴다. 1돌 +15.2(-9.5) · 2돌 +20.0(-7.3) · 4돌 +28.7(-5.9) · 6돌 +31.9(-5.9)
-    vesna: {"support": ["if .$.skill.ready { $ skill; }", "while .$.cons >= 1 && .$.skill.ready { $ skill; }"]},
+    //   6돌은 끝에 일반 공격 한 번(바람검·변이)
+    vesna: {"support": ["if .$.skill.ready { $ skill; }", "while .$.cons >= 1 && .$.skill.ready { $ skill; }", "if .$.status.vesna-c6-transpose { $ attack; }"]},
     // 클로린드: E 상태가 남아 있는 동안 이어서 친다. 생명의 계약이 가득 차면 E. 0돌 +37.1(+2.2) · 6돌 +65.7(+29.2)
     clorinde: {"support": ["if .$.skill.ready { $ skill; }", Q, "while .$.status.clorinde-night-watch { if .$.bolratio >= 1 { $ skill; } else { $ attack; } }"]},
     // 벤티: 2돌부터 원소폭발 뒤에 E가 돌아온다. E 뒤 바로 교체하면 98프레임, 대시하면 42프레임. 2돌 +4.4(-2.2) · 6돌 +3.7(-3.2)
@@ -1515,12 +1525,12 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   Object.entries({
     // 말라니: 물기 2번(6돌 4번) → E로 밤혼을 끝냄 → 원소폭발. 0돌 +4.9(+0.0) · 6돌 +24.3(+0.0)
     mualani: {"supportAlt": ["if .$.skill.ready {", "  $ skill;", "  let h = 2; if .$.cons >= 6 { h = 4; }", "  let b = 0;", "  while .$.nightsoul.state && b < h { if .$.momentum < 3 { $ walk[f=1]; } else { $ attack; b = b + 1; } }", "  if .$.nightsoul.state { $ skill; }", "}", Q]},
-    // 키니치: 기본이 E 뒤 2타(원소폭발 없음), 다른 묶음은 밤혼이 끝날 때까지 치고 원소폭발. 0돌 +23.7(-0.9) · 6돌 +112.1(+46.1)
-    kinich: {"support": ["if .$.skill.ready { $ skill; }", "$ attack:2;"], "supportAlt": ["if .$.skill.ready {", "  $ skill;", "  while .$.nightsoul.state { if .$.nightsoul.points >= 20 { $ skill[hold=1]; } else { $ attack; } }", "}", Q]},
+    // 키니치: 기본이 E만(원소폭발 없음), 다른 묶음은 밤혼이 끝날 때까지 치고 원소폭발. 0돌 +23.7(-0.9) · 6돌 +112.1(+46.1)
+    kinich: {"support": ["if .$.skill.ready { $ skill; }"], "supportAlt": ["if .$.skill.ready {", "  $ skill;", "  while .$.nightsoul.state { if .$.nightsoul.points >= 20 { $ skill[hold=1]; } else { $ attack; } }", "}", Q]},
     // 바르카: 원소폭발 뒤 E 상태가 끝날 때까지 메인처럼 침. 0돌 +16.7(-5.6) · 6돌 +40.6(-6.4)
     varka: {"supportAlt": ["if .$.skill.ready { $ skill; }", Q, "while .$.status.sturm-und-drang {", "  if .$.skill.ready { if .$.cons >= 1 && !.$.status.sturm-und-drang { $ skill" + P + "; } else { $ skill; } if .$.cons >= 6 { $ attack, charge; } }", "  if .$.cons < 6 && .$.normal == 3 && .stam > 60 { $ charge; } else { $ attack; }", "}"]},
     // 베스나: 3단계 바람검을 다 쓸 때까지 메인처럼 침. 0돌 +11.1(+0.0) · 6돌 +15.1(+0.0)
-    vesna: {"supportAlt": ["if .$.skill.ready { $ skill; }", "while .$.lv3_left > 0 { if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }"]},
+    vesna: {"supportAlt": ["if .$.skill.ready { $ skill; }", "while .$.lv3_left > 0 { if .$.status.vesna-c6-transpose { $ attack; } else if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; } else { $ charge; } }", "if .$.status.vesna-c6-transpose { $ attack; }"]},
     // 마비카: 원소폭발 → 홀드 E → 밤혼 상태로 강공격(최대 6초). 0돌 +2.5(+0.0) · 6돌 +22.8(+0.0)
     mavuika: {"supportAlt": [Q, "if .$.skill.ready { $ skill[hold=1]; }", "let $u = f();", "while f() - $u < 360 && .$.nightsoul.state {", "  $ charge:2, dash;", "}"]},
     // 느비예트: 물방울이 있는 동안 강공격을 이어 침(원소폭발과 E로 물방울을 만듦). 0돌 +3.6(-8.0) · 6돌 +6.9(-9.4)
@@ -1535,8 +1545,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     yoimiya: {"supportAlt": ["if .$.skill.ready { $ skill, attack:5, dash, attack:5, dash, attack:5, dash, attack; }", Q]},
     // 스커크: 원소폭발 → E 뒤 5타 → 2타+강공격 → 5타. 0돌 +4.4(+0.0) · 6돌 +0.8(+0.0)
     skirk: {"supportAlt": [Q, "if .$.skill.ready { $ skill, attack:5, dash, attack:2, charge, dash, attack:5; }"]},
-    // 산드로네: 기본이 E+강공격 4번(6돌 3번)에 원소폭발, 다른 묶음은 E와 원소폭발만. 0돌 +17.8(-4.2) · 6돌 +60.4(-8.6)
-    sandrone: {"support": ["if .$.skill.ready { if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; } }", Q, "if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }", "if .$.cons < 6 { if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; } }"], "supportAlt": ["if .$.skill.ready { $ skill; }", Q]},
+    // 산드로네: 기본이 메인과 같은 E+강공격 3번(원소폭발은 두 번째 E 바로 뒤), 다른 묶음은 E와 원소폭발만. 0돌 +19.3 · 6돌 +61.2
+    sandrone: {"support": ["if .$.skill.ready { if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; } }", "$ skill;", Q, "if .$.cons >= 1 && .$.cons < 6 { $ charge[beams=4]; } else { $ charge; }", "if .$.cons >= 1 && .$.cons < 6 { $ skill, charge[beams=4]; } else { $ skill, charge; }"], "supportAlt": ["if .$.skill.ready { $ skill; }", Q]},
     // 리니: 기본이 E 뒤 약점 조준 사격 5번(원소폭발 없음), 다른 묶음은 E 뒤 조준 사격 1번. 0돌 +13.2(-4.8) · 6돌 +41.1(+6.7)
     lyney: {"support": ["if .$.skill.ready { $ skill; }", "$ aim[weakspot=1]:5;"], "supportAlt": ["if .$.skill.ready { $ skill; }", "$ aim;"]},
     // 네페르: 기본이 E 뒤 강공격 1번, 다른 묶음은 3번. 0돌 +5.5(-3.9) · 6돌 +17.4(-6.1)
@@ -1546,7 +1556,7 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 라이오슬리: 6돌은 기본이 E 상태에서 5타+강공격 4번, 다른 묶음은 E+2타에 원소폭발. 5돌까지는 기본이 E+2타, 다른 묶음은 4·5돌이 3타+강공격 4번, 3돌까지는 원소폭발. 6돌 +53.5(+10.0)
     wriothesley: {"support": ["if .$.cons >= 6 {", "  if .$.skill.ready { $ skill; }", "  let $n = 0;", "  while $n < 4 { if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:5, charge, dash; } else { $ attack:5, charge, jump" + J + "; } $n = $n + 1; }", "} else {", "  if .$.skill.ready { $ skill; }", "  $ attack:2;", "}"], "supportAlt": ["if .$.cons >= 4 && .$.cons < 6 {", "  if .$.skill.ready { $ skill; }", "  let $n = 0;", "  while $n < 4 { if .$.status.xianyun-airborne-buff || .status.ssw-airborne-buff { $ attack:3, charge, dash; } else { $ attack:3, charge, jump" + J + "; } $n = $n + 1; }", "} else {", "  if .$.skill.ready { $ skill; }", "  $ attack:2;", Q, "}"]},
     // 유라: 기본이 E만(원소폭발 없음), 다른 묶음은 원소폭발과 E가 모두 있을 때 메인처럼 끝까지 침. 0돌 +5.4(-1.0) · 6돌 +16.1(-3.2)
-    eula: {"support": ["if .$.skill.ready { $ skill; }"], "supportAlt": ["if .$.burst.ready && .$.skill.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; } else { if .$.skill.ready { $ skill; } $ attack:4; }"]},
+    eula: {"support": ["if .$.skill.ready { $ skill; }"], "supportAlt": ["if .$.burst.ready && .$.skill.ready { $ skill, attack, burst, walk, attack:4, skill[hold=1], walk[f=11], attack:4, dash, attack:2; } else if .$.skill.ready { $ skill; }"]},
     // 플린스: 6돌만: E 상태에서 5초 더 침. 5돌까지 다른 묶음은 원소폭발을 뺌. 6돌 +3.3(+0.0)
     flins: {"supportAlt": ["if .$.cons >= 6 {", Q, "  if .$.skill.ready { $ skill, attack; }", "  if .$.skill.ready { $ skill, attack; }", "  let $u = f();", "  while f() - $u < 300 {", "    if .$.burst.ready { $ burst; }", "    if .$.skill.ready { $ skill; }", "    $ attack;", "  }", "} else {", "  if .$.skill.ready { $ skill, attack; }", "  if .$.skill.ready { $ skill, attack; }", "}"]},
     // 알하이탐: 6돌만: 원소폭발 뒤 3타+강공격 3번. 5돌까지 다른 묶음은 원소폭발을 뺌. 6돌 +7.2(-4.8)
@@ -1560,7 +1570,30 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 차스카: 6돌은 밤혼이 끝날 때까지 조준 사격. 6돌 +28.8(+14.8)
     chasca: {"support": ["if .$.skill.ready { $ skill; if .$.cons >= 6 { while .$.nightsoul.points > 10 { $ aim; } } else { $ aim:4, aim[bullets=4]; } }", Q]},
     // 에밀리: 6돌은 E로 강해진 일반 공격+강공격을 2번 치고 나감. 6돌 +8.9(-2.3)
-    emilie: {"support": [Q, "if .$.cons >= 6 { if .$.skill.ready { $ skill; } $ attack, charge, attack, charge; } else if .$.skill.ready { $ skill, attack; }"]},
+    emilie: {"support": [Q, "if .$.cons >= 6 { if .$.skill.ready { $ skill; } $ attack, charge, attack, charge; } else if .$.skill.ready { $ skill; }"]},
+  }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
+
+  // ---- 메인 딜러: 운명의 자리와 원소폭발 순서 다시 보기 (2026-12-30) ----
+  //   장비까지 맞춘 새 파티 8~12개로 이전 블록과 비교해 오른 것만. 표는 docs/site/cons-cycle.md
+  Object.entries({
+    // 스커크: 포인트가 50 이상이면 원소폭발부터, 모자라면 E 상태에서만 되는 포인트 없는 원소폭발을 2타 뒤에 쓴다
+    skirk: {"step": ["if .$.burst.ready {", "  $ burst;", "  $ skill, attack:5, dash, attack:2, charge, dash, attack:5, dash, attack:5, dash, attack:2, charge, dash, attack:5, dash, attack;", "} else {", "  $ skill, attack:2;", "  if .$.burst.ready { $ burst; }", "  $ attack:5, dash, attack:5, dash, attack:5, dash, attack:2, charge, dash, attack:5, dash, attack:2;", "}"], "reps": 1},
+    // 유메미즈키 미즈키: E → 원소폭발 → E 상태(떠다니기)가 끝나면 바로 교체. 일반 공격은 쓰지 않고, E가 2초 안에 돌아오면 기다린다
+    yumemizukimizuki: {"step": ["while !.$.skill.ready && .$.skill.cd < 120 { wait(6); }", "if .$.skill.ready { $ skill; } else { wait(6); }", "if .$.burst.ready { $ burst; }", "while .$.status.dreamdrifter-state { wait(6); }"], "reps": 1},
+    // 네페르: E → 강공격 3번을 E가 남은 만큼(두 번까지) 하고 원소폭발. 시간을 채우는 일반 공격은 없음
+    nefer: {"step": ["if .$.skill.ready { $ skill, charge:3; } else { $ attack; }", "if .$.skill.ready && .dew > 0 { $ skill, charge:3; }", "if .$.burst.ready { $ burst; }"], "reps": 1},
+    // 클로린드: 원소폭발은 E 상태가 끝난 뒤에
+    clorinde: {"step": ["if .$.skill.ready && .$.status.clorinde-night-watch == 0 { $ skill; }", "if .$.status.clorinde-night-watch > 0 && .$.bolratio >= 1 { $ skill; } else if .$.status.clorinde-night-watch > 0 { $ attack; } else if .$.burst.ready { $ burst; } else { $ attack; }"]},
+    // 피슬: 6돌은 필드 캐릭터가 일반 공격을 맞힐 때마다 오즈가 같이 쏘므로 조준 사격 대신 일반 공격
+    fischl: {"step": ["if .$.skill.ready { $ skill; } else if .$.burst.ready { $ burst; }", "if .$.cons >= 6 { $ attack; } else { $ aim[weakspot=1]; }"]},
+    // 에밀리: 6돌은 E를 쓰면 일반 공격과 강공격이 강해지므로 먼저 쓴다
+    emilie: {"step": ["if .$.cons >= 6 && .$.skill.ready { $ skill; }", "if .$.burst.ready { $ burst; }", "$ attack, charge;"]},
+    // 소: 원소폭발이 꺼져 있으면 일반 공격 대신 E부터
+    xiao: {"step": ["if .$.burst.ready { if .$.skill.ready { $ skill; } if .$.skill.ready { $ skill; } $ burst; }", "if .$.mods.xiaoburst || .$.mods.xianyun-airborne-buff { $ jump, high_plunge[collision=1]; } else if .$.skill.ready { $ skill; } else { $ attack; }"]},
+    // 올로룬: 조준 사격 대신 일반 공격 (야란·행추처럼 일반 공격에 반응하는 파티에서 크게 오르고, 슈브르즈 파티에서는 내려가기도 한다)
+    ororon: {"step": ["if .$.burst.ready { $ burst; }", "if .$.skill.ready { $ skill; }", "$ attack;"]},
+    // 오데트: 1~5돌은 원소폭발 앞에서도 E를 쓴다 (서포터와 같은 순서)
+    odette: {"step": ["if .$.burst.ready { if .$.cons >= 1 && .$.cons < 6 && .$.skill.ready { $ skill; } $ burst; if .$.skill.ready { $ skill; } } else if .$.skill.ready { $ skill; if .$.skill.ready { $ skill; } }", "$ attack:2;"]},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
   // ---- 서포터 블록의 원소폭발 (2026-12-05 사용자 지정 기준) ----
@@ -1695,7 +1728,9 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     const first = team[sup.length ? sup[0] : d].gc;
     const main = team[d].gc, gcs = team.map(m => m.gc), hex = isHex(gcs), pre = sub(block(main).pre || [], main), L = [`active ${pre.length && !block(main).preCons ? main : first};`, 'while 1 {', ...(pre.length ? [`  # ${team[d].ko || main} (서포터보다 먼저)`, ...pre.map(l => '  ' + l)] : [])];
     const counts = byCount(main, gcs), reps = counts ? opt.time || block(main).reps : 0, field = !counts && opt.time || opt.field;
-    const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '').split(W).join(hasEle(gcs, 'hydro') ? '' : ':5, dash');
+    const put = l => l.split(J).join(hasEle(gcs, 'anemo') ? ', high_plunge:2' : '').split(P).join(hasEle(gcs, 'pyro', 'hydro', 'electro', 'cryo') ? ':2' : '').split(W).join(hasEle(gcs, 'hydro') ? '' : ':5, dash')
+      .split(F).join(hasEle(gcs, 'hydro', 'cryo') && !hasEle(gcs, 'electro', 'dendro') && !hasEle([main], 'anemo') ? ', attack' : ':2')
+      .split(M).join(gcs.filter(k => NODKRAI.includes(k)).length >= 2 ? '' : ':2');
     sup.forEach((i, n) => {
       const k = team[i].gc, stay = n && stayOf(k);
       L.push(`  # ${team[i].ko || k}`);
@@ -1716,6 +1751,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
   // 마도 캐릭터 (엔진 internal/characters의 IsHexerei). 새 마도 캐릭터가 나오면 추가
   const HEXEREI = ['albedo', 'durin', 'fischl', 'klee', 'lohen', 'mona', 'nicole', 'prune', 'razor', 'sucrose', 'varka', 'venti'];
   const hasEle = (gcs, ...ele) => typeof DATA3 !== 'undefined' && DATA3.chars.some(c => gcs.includes(c.gc) && ele.includes(c.ele));
+  // 노드크라이 캐릭터 (엔진 internal/characters의 Moonsign = 1). 새 노드크라이 캐릭터가 나오면 추가
+  const NODKRAI = ['aino', 'columbina', 'flins', 'illuga', 'ineffa', 'jahoda', 'lauma', 'linnea', 'nefer', 'zibai'];
   const isHex = gcs => gcs.filter(k => HEXEREI.includes(k)).length >= 2;
   const defaultField = k => block(k).field || 12;
   // 시간이 아니라 횟수로 치는 메인인지. 한운 파티에서 낙하 공격으로 치는 메인(XYM)은 first만 원래 블록의 횟수를 쓴다
