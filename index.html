@@ -262,6 +262,14 @@ tbody tr:hover{background:var(--hover)}
 @media(max-width:720px){.tlrow>label{width:110px;font-size:10px}}
 .mini-btn{font:inherit;font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--miniLine);background:var(--miniBg);color:var(--tx);cursor:pointer;white-space:nowrap}
 .mini-btn:hover{background:var(--miniHover)}
+.order-row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;margin-top:4px}
+.order-row .note{border:0;margin:0;padding:0;flex:1 1 260px;min-width:0}
+.sw{display:inline-flex;align-items:center;gap:7px;flex:none}
+.sw i{width:24px;height:14px;border-radius:7px;background:var(--tx3);position:relative;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked="true"]{border-color:var(--hydro)}
+.sw[aria-checked="true"] i{background:var(--hydro)}
+.sw[aria-checked="true"] i::after{left:12px}
 /* 좁은 화면의 순위표(무기·성유물·운명의 자리): 줄마다 격자로. 부옵션·± 열은 숨기고, 재련은 이름 아래에, 꼬리표(바뀐 주옵션 등)는 그 아래 줄 전체에 */
 @media (max-width:767.98px){
   .rk,.rk thead,.rk tbody{display:block}
@@ -2561,7 +2569,7 @@ function defaultState() {
     // 처음 들어왔을 때(저장된 설정 없음)의 파티: 가장 최신 파티
     members: [newMember('sandrone'), newMember('yaemiko'), newMember('odette'), newMember('mitya')],
     driver: 0, field: null, rotMode: 'auto', rotCustom: '', customs: {}, kqmSel: {},  // field: null = 메인 딜러 블록의 기본 필드 시간
-    duration: 90, iters: 100, enemyLv: 100, res: 0.1, particles: true, autoER: true,
+    duration: 90, iters: 100, enemyLv: 100, res: 0.1, particles: true, autoER: true, slotOrder: false,   // slotOrder: 자동 조립의 서포터를 2·3·4번 칸 순서대로
   };
   return s;
 }
@@ -2606,8 +2614,8 @@ try {
 saneCfg(state);
 // 자동 최적화는 항상 켠다 (계산 조건에서 끄는 칸을 없앴다, 2026-12-04). 예전에 꺼 두고 저장한 값도 다시 켠다
 state.autoER = true;
-// "다듬은 프리셋" 로테이션은 없앴다(2026-12-04). 그 방식을 골라 저장했으면 자동 선택으로
-if (state.rotMode === 'preset') state.rotMode = 'auto';
+// 없앤 방식("다듬은 프리셋" 등)을 골라 저장했으면 자동 선택으로
+if (!['auto', 'kqm', 'assemble', 'custom'].includes(state.rotMode)) state.rotMode = 'auto';
 state.kqmSel = {};   // KQM 후보 고르기 버튼을 없앴으므로 예전에 고른 것은 지운다
 /* 직접 편집한 로테이션은 파티(4명 조합)별로 기억한다 (state.customs, 2026-12-04). 예전처럼 한 칸에만 저장돼 있던 편집 내용은 지금 파티의 것으로 옮긴다 */
 if (!state.customs || typeof state.customs !== 'object') state.customs = {};
@@ -2636,7 +2644,7 @@ const save = () => { try {
    자동 최적화가 정하는 부옵션·주옵션(자동)과 페보니우스 자동 배정은 계산 결과라 서명에서 빼거나 계산이 끝난 뒤 다시 승인한다 */
 const inputSig = st => JSON.stringify([st.members.map(m => [m.gc, m.weapon, m.refine, m.sets, m.mains,
   m.talents, m.cons, isAuto(m) ? null : m.subs]), st.rotMode, st.rotCustom, st.driver, st.field, st.enemyLv, st.res, st.particles,
-  st.iters, st.duration, st.autoER]);
+  st.iters, st.duration, st.autoER, ...(st.slotOrder ? ['slot'] : [])]);
 const approveCalc = () => { state.calcSig = inputSig(state); };
 window.calcNow = () => { approveCalc(); render(); };
 
@@ -2685,7 +2693,8 @@ const isFinite_ = t => !GC3.isLooping(t);
    1) 맞춤 전: 지금 무기·성유물·운명의 자리에 기본 주옵션·부옵션으로 비교해 고른다(ORDERPICK).
       서포터는 이름순으로 놓고 비교해서, 어느 칸에 넣었든 맞춤 전이든 후든 같은 설정이면 같은 사이클에서 출발한다.
    2) 맞춘 뒤: 맞춘 옵션으로 한 번 더 비교해 1% 넘게 높은 사이클이 있으면 바꾼다(state.fitOrder, 부옵션처럼 맞춤 결과의 하나).
-   무기·성유물 순위는 지금 사이클을 모든 후보에 그대로 쓰고(st.cycle), 운명의 자리 순위는 단계마다 다시 고른다 */
+   무기·성유물 순위는 지금 사이클을 모든 후보에 그대로 쓰고(st.cycle), 운명의 자리 순위는 단계마다 다시 고른다.
+   로테이션 탭에서 서포터 순서 자동을 끄면(st.slotOrder, 2026-12-30 사용자 요청) 순서는 칸 순서로 두고 원소폭발과 시간만 고른다 */
 const ORDERS = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], ORDER_ITERS = 8, ORDER_FIRST = 3;
 const ORDERPICK = new Map(), ORDERING = new Map();   // 비교한 설정(orderKey) → 사이클 / 아직 비교하고 있는 것
 const cycleOf = o => Array.isArray(o) ? { s: o, q: [], t: null } : o;   // 2026-12-25까지 저장된 것은 순서만 있는 배열
@@ -2693,9 +2702,9 @@ const cycleSig = c => c.s.join() + '|' + c.q.join() + '|' + (c.t == null ? '' : 
 const nowGear = m => Object.assign({}, m, { subs: subsOf(m) });
 const baseGear = m => { const x = Object.assign({}, m); if (isAuto(m)) { x.subs = null; if (m.mainsAuto !== false) x.mains = newMember(m.gc).mains; } return nowGear(x); };
 const orderState = (st, gear) => { const ms = st.members.map(gear), main = ms.splice(st.driver, 1)[0];
-  ms.sort((a, b) => a.gc < b.gc ? -1 : 1);
+  if (!st.slotOrder) ms.sort((a, b) => a.gc < b.gc ? -1 : 1);
   return Object.assign({}, st, { members: [main, ...ms], driver: 0, rotMode: 'assemble', iters: ORDER_ITERS, cycle: cycleOf(ms.map(m => m.gc)) }); };
-const orderKey = st => histHash((window.GCSIM_VERSION || '') + '|' + gcslOf(orderState(st, baseGear)));
+const orderKey = st => histHash((window.GCSIM_VERSION || '') + '|' + (st.slotOrder ? 'slot|' : '') + gcslOf(orderState(st, baseGear)));
 // 지금 쓰는 사이클. 아직 안 골랐으면 null (칸 순서대로, 블록 기본값으로 조립)
 const orderOf = st => { if (st.cycle) return st.cycle; const k = orderKey(st), f = st.fitOrder; return (f && f.k === k ? cycleOf(f.o) : ORDERPICK.get(k)) || null; };
 const needOrder = st => { const r = rotationOf(st); return r.kind === 'assemble' && !r.order; };
@@ -2710,7 +2719,7 @@ async function bestOrder(st, gear, keep) {
     return memo.get(k); };
   const few = c => run(c, ORDER_FIRST, 0), rest = ORDER_ITERS - ORDER_FIRST;
   const full = async c => (await few(c) * ORDER_FIRST + await run(c, rest, ORDER_FIRST) * rest) / ORDER_ITERS;
-  const orders = c => ORDERS.map(p => Object.assign({}, c, { s: p.map(i => names[i]) }));
+  const orders = c => st.slotOrder ? [] : ORDERS.map(p => Object.assign({}, c, { s: p.map(i => names[i]) }));
   const near = c => [...orders(c), ...o.flip.map(k => Object.assign({}, c, { q: c.q.includes(k) ? c.q.filter(x => x !== k) : [...c.q, k].sort() })),
     ...[null, ...o.time].map(t => Object.assign({}, c, { t }))].filter(x => cycleSig(x) !== cycleSig(c));
   const better = async (cur, list) => {
@@ -2734,7 +2743,7 @@ function pickOrder(st) {
    (없는 것은 빼고 비교). 같은 장비로 짧게 돌려 비교한다 (2026-12-04 사용자 지정: 운명의 자리·무기 차이와 5% 기준 없이 그냥 높은 쪽) */
 const AUTOPICK = new Map(), PICKING = new Map();
 const customOf = st => ((st.customs || {})[teamKey(st)] || '').trim() ? st.customs[teamKey(st)] : '';
-const pickKey = st => JSON.stringify([teamKey(st), st.members.map(m => [m.gc, m.cons, m.weapon, m.refine, m.sets]), st.driver, fieldOf(st), customOf(st)]);
+const pickKey = st => JSON.stringify([teamKey(st), st.members.map(m => [m.gc, m.cons, m.weapon, m.refine, m.sets]), st.driver, fieldOf(st), customOf(st), ...(st.slotOrder ? ['slot'] : [])]);
 /* KQM 원소폭발이 에너지 부족으로 안 될 때 얼마나 기다릴지: 파티마다 다르다
    (예: 야란이 아쿠아를 든 호두 파티는 KQM의 "원소폭발이 찰 때까지 공격" 구간을 그대로 두면 사이클이 세 배가 되고,
    유라·신학 파티는 그 구간과 원소폭발 뒤 동작을 그대로 두는 편이 10% 높다).
@@ -3135,7 +3144,8 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
-    ${rot.kind === 'assemble' && state.rotMode === 'assemble' ? `<div class="note" style="border:0;margin-top:2px;padding-top:0"><b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만듭니다. 1번 칸이 메인 딜러이고, 서포터 순서는 자동으로 정합니다. ${autoNotes()}</div>${similarTeams()}` : ''}
+    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${ORDER_NOTE} ${autoNotes()}`) + similarTeams()
+      : (state.rotMode || 'auto') === 'auto' && (rot.kind === 'assemble' || state.slotOrder) ? orderRow(ORDER_NOTE) : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -3238,6 +3248,10 @@ function similarTeams() {
 }
 window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--hydro);color:var(--hydro)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
+// 자동 조립 설명과 그 옆의 서포터 순서 자동 켜기/끄기
+const ORDER_NOTE = '서포터 순서는 파티 DPS가 가장 높은 것으로 자동으로 정합니다. 끄면 2·3·4번 칸 순서대로 나옵니다.';
+const orderRow = text => `<div class="order-row"><div class="note">${text}</div>
+      <button class="mini-btn sw" role="switch" aria-checked="${!state.slotOrder}" onclick="setSlotOrder(${!state.slotOrder})">서포터 순서 자동 <i></i></button></div>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
   return miss.length ? `<br><span style="color:var(--warn)">전용 블록이 없어 기본 블록을 쓰는 캐릭터: ${miss.join(', ')} (서포터는 원소전투 스킬 → 원소폭발, 딜러는 원소폭발·스킬·일반 공격)</span>` : '';
@@ -3333,7 +3347,7 @@ function memberCard(m, i, res, asm) {
   const f = (label, inner) => `<div class="f"><label>${label}</label>${inner}</div>`;
   const art = ART(m.gc);
   // MAIN 표시: 계산 전에는 이름 바로 옆, 계산이 끝나 DPS가 나오면 DPS·비중 뒤로
-  const mainTag = asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. 서포터가 나오는 순서는 자동으로 정합니다">MAIN</span>` : '';
+  const mainTag = asm && i === 0 ? `<span class="tag" style="color:var(--el);border-color:var(--el);font-weight:700" title="자동 조립 로테이션에서는 1번 칸 캐릭터가 메인 딜러(필드에 가장 오래 있는 캐릭터)입니다. ${state.slotOrder ? '서포터는 2·3·4번 칸 순서대로 나옵니다' : '서포터가 나오는 순서는 자동으로 정합니다'}">MAIN</span>` : '';
   return `<div class="card mc" style="--el:${col}">
     <div class="art">
       ${art ? `<img src="${art}" alt="${esc(c.ko)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'${esc(c.ko).slice(0, 1)}'}))">`
@@ -3542,7 +3556,7 @@ function recordHist(res, rot, gcsl) {
 }
 // 기록과 결과 링크가 같이 쓰는 되돌리기: 저장해 둔 설정으로 바꾸고 계산을 승인한다
 function restore(sn, ms, custom) {
-  Object.assign(state, { fitPick: null }, sn, { members: ms, driver: 0, adaptLow: false });
+  Object.assign(state, { fitPick: null, slotOrder: false }, sn, { members: ms, driver: 0, adaptLow: false });
   saneCfg(state);
   if (custom) { if (!state.customs) state.customs = {}; state.customs[teamKey(state)] = custom; state.rotCustom = custom; }
   approveCalc();
@@ -3687,6 +3701,7 @@ function histSec() {
       · 다른 브라우저나 기기와는 공유되지 않습니다.${HIST.length ? ' <button class="mini-btn" onclick="clearHist()">기록 모두 지우기</button>' : ''}</div>
   </div></section>`;
 }
+window.setSlotOrder = on => { state.slotOrder = on; render(); };
 window.setRotMode = (k) => { state.adaptLow = false;
   if (k === 'custom' && state.rotMode !== 'custom') state.rotCustom = customOf(state) || rotationOf(state).text;
   state.rotMode = k; render();
@@ -4053,7 +4068,7 @@ async function rankRun(i, cands, title, sub, cols, opts) {
   const stopped = () => window._rank !== token;
   let base = null;   // 지금 장비의 파티를 다시 맞춘 것: 모든 줄이 여기서 출발한다
   // 저장된 순위표: 같은 설정·같은 후보로 이미 계산된 것이 있으면 계산 없이 바로 보여 준다
-  const ckey = await RCACHE.key((opts.kind || title) + (repick ? '|' + customOf(state) + '|' + asmSig(state) : ''), i, baseKey, refit, rows);
+  const ckey = await RCACHE.key((opts.kind || title) + (state.slotOrder && baseRot.kind !== 'custom' ? '|slot' : '') + (repick ? '|' + customOf(state) + '|' + asmSig(state) : ''), i, baseKey, refit, rows);
   if (window._rank !== token) return;
   if (!opts.noCache) {
     modal(title, sub + ' <span class="tag">저장된 결과 찾는 중…</span>', '');
