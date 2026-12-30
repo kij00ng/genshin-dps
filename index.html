@@ -3251,7 +3251,7 @@ const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode =
 // 자동 조립 설명과 그 옆의 서포터 순서 자동 켜기/끄기
 const ORDER_NOTE = '서포터 순서는 파티 DPS가 가장 높은 것으로 자동으로 정합니다. 끄면 2·3·4번 칸 순서대로 나옵니다.';
 const orderRow = text => `<div class="order-row"><div class="note">${text}</div>
-      <button class="mini-btn sw" role="switch" aria-checked="${!state.slotOrder}" onclick="setSlotOrder(${!state.slotOrder})">서포터 순서 자동 <i></i></button></div>`;
+      <button class="mini-btn sw" role="switch" aria-checked="${!state.slotOrder}" onclick="setSlotOrder(${!state.slotOrder})">서포터 순서 자동 선택 <i></i></button></div>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
   return miss.length ? `<br><span style="color:var(--warn)">전용 블록이 없어 기본 블록을 쓰는 캐릭터: ${miss.join(', ')} (서포터는 원소전투 스킬 → 원소폭발, 딜러는 원소폭발·스킬·일반 공격)</span>` : '';
