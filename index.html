@@ -1488,7 +1488,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     // 데히야: 2돌 +3.3(-3.4) · 6돌 +3.2(-1.3)
     dehya: {"support": ["if .$.skill.ready { $ skill; }", Q, "if .$.cons >= 2 && .$.skill.ready { $ skill; }"]},
     // 플린스: E 상태에서 E를 다시 쓴다. 0돌 +4.2(-3.5) · 6돌 +9.2(+0.4)
-    flins: {"support": [Q, "if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }"]},
+    // 플린스: 일반 원소폭발(에너지 80) 대신 E를 다시 쓴 뒤의 특수 원소폭발(에너지 30)만 쓴다
+    flins: {"support": ["if .$.skill.ready { $ skill, attack; }", "if .$.skill.ready { $ skill, attack; }", "if .$.status.thunderous-symphony {", Q, "}"]},
     // 로엔: 6돌은 E 상태에서 E를 다섯 번까지 쓸 수 있다. 6돌 +45.0(+5.5)
     lohen: {"support": ["if .$.skill.ready { $ skill; }", Q, "while .$.cons >= 6 && .$.skill.ready { $ skill; }"]},
     // 바르카: 1돌부터 E를 쓰면 특수 E가 바로 준비되고, 6돌은 한 번 더 쓴다. 0돌 +0.1(-1.8) · 1돌 +13.6(+0.0) · 6돌 +29.5(+0.0)
