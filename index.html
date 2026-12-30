@@ -720,7 +720,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
                                  'if .$.burst.ready { $ burst; }', '$ attack;'], field: 10,
                          // 서포터: 원소폭발을 못 쓰면 스킬을 다시 눌러 바로 내려온다 (안 그러면 바람 포인트가 다 떨어질 때까지 10초를 그냥 보냄, +16%)
                          support: ['if .$.skill.ready { $ skill; }', Q, 'if .$.status.windfavored-state { $ skill; }'], order: 3 },
-    flins:             { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack;'], field: 12 },
+    // 플린스: 1돌부터는 일반 원소폭발(에너지 80)을 쓰지 않고, E를 두 번 이어 쓴 뒤 특수 원소폭발(에너지 30)만 쓴다. 0돌은 E를 다시 쓰는 간격이 길어(6초) 이득이 없다.
+    flins:             { step: ['if .$.cons < 1 && .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', 'if .$.cons >= 1 {', '  if .$.skill.ready { $ skill; }', '  if .$.burst.ready && .$.status.thunderous-symphony { $ burst; }', '}', '$ attack;'], field: 12 },
     varka:             { step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', '$ attack:4;'], field: 12 },
     sethos:            { support: ['if .$.skill.ready { $ skill; }', Q], order: 2, step: ['if .$.burst.ready { $ burst; }', 'if .$.skill.ready { $ skill; }', // 그림자 관통 사격(조준 홀드)은 원소 에너지를 써서, 늘 쓰면 원소폭발이 90초에 1번만 나온다.
                          // 에너지가 가득이고 원소폭발 쿨타임이 3초 넘게 남았을 때만 쓴다 (+9~24%)
