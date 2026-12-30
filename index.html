@@ -1286,7 +1286,8 @@ const SIG = {"anastasya":"silverdawn","danica":"torrentsofspring","lohen":"disas
     //   파티 칸 순서에 기대는 사이클(첫 서포터 뒤에 E를 짧게 눌러 두고 6초 안에 돌아와 바꾸기, 14.8만)은 쓰지 않는다(사용자 지정).
     //   예전 블록(원소폭발 → 꾹 E → 강공격, 12초) 대비 오데트·발레리·설탕 파티 +14.6% (11.7만 → 13.4만, 같은 엔진 v28)
     //   2026-12-25: 필드 8초 → 9초. 고를 때 쓴 12파티 +1.9%, 안 쓴 10파티 +4.8% (오데트·발레리·설탕은 -4.0%, 10초는 -9.0%)
-    mitya: {"step": ["if .$.skill.ready { $ skill[hold=1]; }",
+    //   0~5돌은 홀드 E를 사이클 맨 앞에서 쓴다(pre). 융합로가 25초 유지되고, 서포터가 도는 동안 비콘이 쌓인다. 맨 앞에서 쿨타임이면 미탸 차례에 쓴다. 6돌은 이득이 없어 뺀다.
+    mitya: {"pre": ["if .$.cons < 6 && .$.skill.ready { $ skill[hold=1]; }"], "step": ["if .$.skill.ready { $ skill[hold=1]; }",
       "if .$.overload && .$.beacons > 0 { $ charge; } else if .$.burst.ready { $ burst; } else { $ attack; }"], "field": 9},
   }).forEach(([k, v]) => { B[k] = Object.assign({}, B[k] || {}, v); });
 
