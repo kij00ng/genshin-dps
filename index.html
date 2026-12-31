@@ -303,6 +303,7 @@ tbody tr:hover{background:var(--hover)}
 /* 휴대폰은 주소창이 보이면 화면이 100vh보다 짧다 → dvh. 창이 열려 있으면 뒤쪽 페이지는 움직이지 않는다 */
 .modal .inner{max-height:calc((100dvh - 56px) / var(--z,1))}
 .modal,.scroll{overscroll-behavior:contain}
+.modal{-webkit-tap-highlight-color:transparent} .modal .inner{-webkit-tap-highlight-color:initial}   /* 아이폰: 창 안의 글을 눌러도 창 전체가 번쩍이지 않게 (버튼은 그대로) */
 @media (max-width:639px){
   html:has(.modal.on){overflow:hidden}
   .modal{padding:10px 8px}
@@ -3901,7 +3902,8 @@ window.closeModal = () => { const was = modalOpen(); window._rank = null; GCPOOL
   window.addEventListener('popstate', () => { if (backs) backs--; else if (modalOpen()) closeModal(); });
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && modalOpen()) closeModal(); });
   window.addEventListener('pointerdown', e => { out = e.target.id === 'modal'; });   // 창 안에서 끌다가 밖에서 뗀 것은 닫지 않는다
-  window.addEventListener('click', e => { if (out && e.target.id === 'modal') closeModal(); }); }
+  // 아이폰은 click을 직접 받는 요소를 눌러야 click을 만든다. 그래서 window가 아니라 창 요소에 단다
+  document.getElementById('modal').addEventListener('click', e => { if (out && e.target.id === 'modal') closeModal(); }); }
 
 /* 순위: 후보마다 한 칸만 바꾼 파티를 gcsim으로 돌린다. 자동 최적화를 쓰는 캐릭터면 모든 줄(지금 장비 포함)의 주옵션·부옵션을
    파티 전체 같은 방법(FIT.fit)으로 다시 맞춘다. 모든 후보를 끝까지 계산하고, 같은 시드를 쓴다. 적용하면 표의 숫자가 그대로 나온다. */
