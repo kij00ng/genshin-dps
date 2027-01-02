@@ -3307,7 +3307,7 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rMode === 'auto' && rot.autoPicked ? pickNote(rot) : ''}
-    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만든 것입니다. 캐릭터마다 메인 딜러 블록, 서포터 블록이 존재하며 운명의 자리에 따라 달라질 수 있습니다. 파티 편성에서 1번 칸은 메인 딜러 블록, 2·3·4번 칸은 서포터 블록을 사용하며 서포터 블록의 순서는 파티 DPS가 높은 순서가 자동으로 선택됩니다. 서포터 순서 자동 선택을 끄면 2·3·4번 칸 순서대로 행동합니다. 일부 캐릭터(아를레키노, 다니카 등)는 예외적으로 가장 먼저 행동합니다.${autoNotes()}`) + similarTeams() : ''}
+    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만든 것입니다. 캐릭터마다 메인 딜러 블록, 서포터 블록이 존재하며 운명의 자리에 따라 달라질 수 있습니다. 파티 편성에서 1번 칸은 메인 딜러 블록, 2·3·4번 칸은 서포터 블록을 사용하며 서포터 블록의 순서는 파티 DPS가 높은 순서가 자동으로 선택됩니다. 서포터 순서 자동 선택을 끄면 2·3·4번 칸 순서대로 행동합니다. 일부 캐릭터(아를레키노, 다니카 등)는 예외적으로 가장 먼저 행동합니다.${autoNotes()}`) : ''}
     ${rMode !== 'auto' && rMode !== 'kqm' ? '' : kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" aria-label="로테이션 글" spellcheck="false" ${editing ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -3388,26 +3388,6 @@ function kqmInfo(k) {
     ${/favonius-cd|sacrificial-cd/.test(k.rot) && state.members.some(m => !/^(favonius|sacrificial)/.test(m.weapon)) ? '<br><span style="color:var(--tx3)">로테이션 중 페보니우스·제례 무기 효과를 기다리는 부분은 그 무기를 든 캐릭터에게만 적용합니다.</span>' : ''}
     ${k.desc ? `<br><span style="color:var(--tx3)">올린 사람의 설명(원문): ${esc(k.desc)}</span>` : ''}</div>`;
 }
-/* 이 파티의 KQM 설정이 없을 때: 3명이 같은 파티 중 많이 올라온 것 */
-function similarTeams() {
-  if (!KQM || kqmFor(state)) return '';
-  const cur = state.members.map(m => m.gc);
-  const list = [];
-  for (const k in KQM) {
-    const t = k.split(',');
-    if (t.length !== 4 || !t.every(g => CH[g]) || t.filter(g => cur.includes(g)).length !== 3) continue;
-    // 같은 캐릭터가 두 칸에 있으면(편집 중) 바꿀 대상이 없어 건너뛴다
-    if (!cur.some(g => !t.includes(g)) || !t.some(g => !cur.includes(g))) continue;
-    list.push([k, KQM[k].n]);
-  }
-  if (!list.length) return '';
-  list.sort((a, b) => b[1] - a[1]);
-  return `<div class="note" style="border:0">KQM DB에 이 파티의 로테이션이 없습니다. 아래는 3명이 같고 KQM DB 로테이션이 있는 파티입니다. 누르면 그 파티로 바꿉니다(괄호는 올라온 설정 수).<br>${list.slice(0, 8).map(([k, n]) => {
-    const t = k.split(','), out = cur.find(g => !t.includes(g)), inn = t.find(g => !cur.includes(g));
-    return `<button class="mini-btn" style="margin:3px 4px 0 0" onclick="swapMember('${out}','${inn}')">${esc(CH[out].ko)} → ${esc(CH[inn].ko)} <span style="color:var(--tx3)">(${n}개)</span></button>`;
-  }).join('')}</div>`;
-}
-window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--acc);color:var(--acc)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
 // 자동 조립 설명과 그 옆의 서포터 순서 자동 켜기/끄기
 const orderRow = text => `<div class="order-row"><div class="note">${text}</div>
