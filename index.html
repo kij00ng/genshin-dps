@@ -272,7 +272,6 @@ tbody tr:hover{background:var(--hover)}
 .hrow .hrot{font-size:12px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hrow .hdiff{font-size:11px;line-height:1.4;color:var(--tx3);margin-top:2px;white-space:normal;word-break:keep-all}
 .hrow .hdps{font-size:18px;font-weight:650;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
-.hrow .hdps span{font-size:11px;font-weight:400;color:var(--tx2);margin-left:4px}
 @media (max-width:1275px){.hrow{grid-template-columns:15em 1fr 60px;grid-template-areas:"g g g" "rot dps act";gap:6px 12px}}
 @media (max-width:600px){.hrow{grid-template-columns:minmax(0,1fr) auto 72px;gap:6px 8px}.hrow .hdps{font-size:16px}.hact button,.hact i{width:34px;height:34px}}
 /* 계산 기록의 캐릭터·무기·성유물 사진 (오른쪽 위 C0 / R1 / 4·2). 멤버 칸 폭이 같아서 줄마다 사진 위치가 같다 */
@@ -3843,7 +3842,7 @@ function histSec() {
     return `<div class="hrow">
       <div class="hg">${gear}</div>
       <div class="hrot">${esc(rot)} 로테이션${DIFF.has(e) ? `<div class="hdiff" title="${esc(DIFF.get(e))}">${esc(DIFF.get(e))}</div>` : ''}</div>
-      <div class="hdps">${fmt(e.dps)}<span>파티 DPS</span></div>
+      <div class="hdps">${fmt(e.dps)}</div>
       <div class="hact">${now ? '<i></i>' : `<button title="불러오기" aria-label="불러오기" onclick="loadHist(${i})">${HICO.load}</button>`}<button class="del" title="지우기" aria-label="지우기" onclick="delHist(${i})">${HICO.del}</button></div>
     </div>`; }).join('');
   return `<section><h2>계산 기록 <span class="h2s">이 브라우저 · 최근 ${HIST_MAX}개</span></h2><div class="panel" style="overflow:visible">
