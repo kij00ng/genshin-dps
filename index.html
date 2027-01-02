@@ -148,9 +148,9 @@ html.fit .wrap{padding-bottom:10px}
 .mc .stats span b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}
 .mc .stats span{color:var(--tx3)} .mc .stats span b{color:var(--tx)}
 /* 넓은 화면: 장비 7칸을 한 줄에 (재련·운명의 자리는 좁게, 무기·성유물 세트는 넓게) */
-@media (min-width:900px){.mc .fields{grid-template-columns:1.5fr .7fr .8fr 1.7fr 1fr 1fr 1fr}}
+@media (min-width:900px){.mc .fields{grid-template-columns:1.4fr .6fr .6fr 1.5fr 1.03fr 1.36fr 1fr}}
 /* 아주 넓은 화면: 칸이 옆으로 늘어나지 않게 고정 폭으로 왼쪽부터 채운다 */
-@media (min-width:1280px){.mc .fields{grid-template-columns:190px 84px 84px 220px 130px 130px 130px;justify-content:start}}
+@media (min-width:1280px){.mc .fields{grid-template-columns:190px 78px 78px 218px 122px 164px 118px;justify-content:start}}
 /* 창이 좁을 때: 장비 칸을 글자가 잘리지 않는 폭으로 나눈다 (900~1199px 두 줄, 그 아래는 세 줄) */
 @media (min-width:900px) and (max-width:1199.98px){
   .mc .fields{grid-template-columns:repeat(12,minmax(0,1fr))}
@@ -165,8 +165,17 @@ html.fit .wrap{padding-bottom:10px}
   .mc .f:nth-child(3){grid-area:2/5/3/7}
   .mc .f:nth-child(4){grid-area:2/1/3/5}
 }
-@media (max-width:639px){.mc .f:nth-child(n+5) select{font-size:12px;letter-spacing:-.2px;padding:0 0 0 3px}}
-@media (max-width:379.98px){.mc .f:nth-child(n+5) select{font-size:11px;letter-spacing:-.4px;padding:0 0 0 1px}}
+/* 휴대폰과 작은 태블릿: 가장 긴 "번개 원소 피해 보너스"가 잘리지 않게 세 주옵션 칸 중 성배를 넓게 (같은 폭을 24칸으로 나눔), 화살표도 자리를 덜 차지하는 작은 것으로 */
+@media (max-width:759.98px){
+  .mc .fields{grid-template-columns:repeat(24,minmax(0,1fr));column-gap:6px}
+  .mc .f select{-webkit-appearance:none;appearance:none;background:var(--panel2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6' fill='none' stroke='%238a94a6' stroke-width='1.8'%3E%3Cpath d='M1 1l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 4px center;padding:0 15px 0 6px}
+  .mc .f:nth-child(1){grid-column:span 16} .mc .f:nth-child(2){grid-column:span 8}
+  .mc .f:nth-child(3){grid-area:2/17/3/25} .mc .f:nth-child(4){grid-area:2/1/3/17}
+  .mc .f:nth-child(5),.mc .f:nth-child(7){grid-column:span 7} .mc .f:nth-child(6){grid-column:span 10}
+}
+@media (max-width:639px){.mc .f:nth-child(n+5) select{font-size:12px;letter-spacing:-.4px;padding:0 13px 0 3px}}
+@media (max-width:409.98px){.mc .f:nth-child(n+5) select{font-size:11px;padding:0 13px 0 1px}}
+@media (max-width:369.98px){.mc .f:nth-child(n+5) select{font-size:10.5px;letter-spacing:-.5px}}
 /* 휴대폰: DPS와 "파티 편성" 한 줄, 캐릭터 네 명 한 줄, 탭 네 개 한 줄. 카드는 초상화 띠 안에 이름과 DPS를 넣는다 */
 @media (max-width:639px){
   .toprow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -195,7 +204,7 @@ html.fit .wrap{padding-bottom:10px}
   .mc .top .slot{position:absolute;right:0;top:0;bottom:0;flex-direction:column;justify-content:center;gap:4px}
   .mc .slot .mini-btn{width:36px;height:30px;padding:0}
   .mc .f > label{font-size:11.5px;margin-bottom:1px}
-  .mc .f select{height:35px;padding:0 3px 0 6px}
+  .mc .f select{height:35px;padding:0 15px 0 6px}
   .mc .stats{font-size:12px;gap:3px 12px;margin-top:8px;padding-top:6px}
   .mc .foot2{font-size:12px;gap:8px}
   .mc .foot2 .btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
@@ -3268,7 +3277,6 @@ function render() {
       ${state.members.map((m, i) => `<tr><td>${CH[m.gc].ko}</td><td class="n">${fmt(res.per[i])}</td><td class="n">${pc(res.per[i] / res.dps)}</td>
         <td class="n">${(res.fieldTime[i] || 0).toFixed(1)}초</td><td class="n">${res.skills[i].toFixed(1)}회</td><td class="n">${res.bursts[i].toFixed(1)}회</td></tr>`).join('')}
       </tbody></table>
-      ${res.duration >= 299 && isFinite_(rot.text) ? `<div class="note" style="color:var(--warn)">로테이션이 300초 안에 끝나지 않아 300초에서 멈췄습니다. 로테이션이 기다리는 조건(예: 특정 무기나 운명의 자리 효과)이 지금 장비에서는 채워지지 않는 것 같습니다. 로테이션을 직접 편집해 보세요.</div>` : ''}
       ${(() => { const w = []; state.members.forEach((m, i) => { const f = res.failed && res.failed[i]; if (!f) return;
           if (f.stamina >= 1) w.push(`${CH[m.gc].ko} 스태미나 부족 ${f.stamina.toFixed(1)}초`);
           if (f.skill >= 1) w.push(`${CH[m.gc].ko} 원소전투 스킬 쿨타임 ${f.skill.toFixed(1)}초`);
@@ -3287,7 +3295,8 @@ function render() {
       ${modeBtn('assemble', '자동 조립')}
       ${modeBtn('custom', '직접 편집')}
     </div>
-    ${(state.rotMode || 'auto') === 'auto' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0"><b>자동 선택</b>은 KQM DB에 올라온 같은 파티의 로테이션(최대 3개), 자동 조립, 이 파티에서 직접 편집해 둔 로테이션 중 파티 DPS가 가장 높은 것을 씁니다. KQM DB에 같은 파티가 없거나 직접 편집한 로테이션이 없으면 그것은 빼고 비교합니다. 자동 조립이 KQM DB보다 높게 나오면, KQM DB 로테이션도 주옵션·부옵션까지 맞춰 한 번 더 비교합니다.</div>` : ''}
+    ${res && res.duration >= 299 && isFinite_(rot.text) ? '<div class="note" style="border:0;margin-top:4px;padding-top:0;color:var(--warn)">로테이션이 300초 안에 끝나지 않아 300초에서 멈췄습니다. 기다리는 조건이 지금 장비나 운명의 자리에서는 채워지지 않는 것 같으니, 로테이션을 직접 편집해 보세요.</div>' : ''}
+    ${(state.rotMode || 'auto') === 'auto' ? `<div class="note" style="border:0;margin-top:4px;padding-top:0"><b>자동 선택</b>은 KQM DB에 올라와 있는 같은 파티의 로테이션, 자동 조립, 유저가 직접 편집해 둔 로테이션 중 파티 DPS가 가장 높은 것을 사용합니다. KQM DB에 같은 파티가 없거나 직접 편집한 로테이션이 없으면 제외하고 비교합니다.</div>` : ''}
     ${rot.kind === 'kqm' ? kqmInfo(rot.kq) : ''}
     ${(() => { const pk = rot.kind === 'kqm' && !state.burstMode ? BWPICK.get(bwKey(state, rot.kq)) : null;
       if (!pk || pk.mode === 'skip') return '';
@@ -3295,8 +3304,8 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
-    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${ORDER_NOTE} ${autoNotes()}`) + similarTeams()
-      : (state.rotMode || 'auto') === 'auto' && (rot.kind === 'assemble' || state.slotOrder) ? orderRow(ORDER_NOTE) : ''}
+    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${autoNotes()}`) + similarTeams()
+      : (state.rotMode || 'auto') === 'auto' && (rot.kind === 'assemble' || state.slotOrder) ? orderRow() : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" aria-label="로테이션 글" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -3305,7 +3314,7 @@ function render() {
         : '고치려면 <b>직접 편집</b>을 누르세요.'}</div>`
       : `<div class="note" style="border:0">편집한 뒤 입력 칸 바깥을 누르고 맨 위의 <b>계산하기</b>를 누르세요. 문법 오류가 있으면 파티 DPS 옆에 표시됩니다.
         편집한 내용은 이 브라우저에 파티별로 저장되고, 자동 선택에서도 비교 대상에 들어갑니다.${customOf(state) ? ' <button class="mini-btn" onclick="clearCustom()">편집 내용 지우기</button>' : ''}</div>`}
-    ${llmBox()}
+    ${state.rotMode === 'custom' ? llmBox() : ''}
   </div></section>`;
 
   // 계산 조건
@@ -3399,8 +3408,7 @@ function similarTeams() {
 window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--acc);color:var(--acc)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
 // 자동 조립 설명과 그 옆의 서포터 순서 자동 켜기/끄기
-const ORDER_NOTE = '서포터 순서는 파티 DPS가 가장 높은 것으로 자동으로 정합니다. 끄면 2·3·4번 칸 순서대로 나오고, 먼저 나와야 하는 캐릭터(0~1돌 다니카)만 맨 앞에 나옵니다.';
-const orderRow = text => `<div class="order-row"><div class="note">${text}</div>
+const orderRow = text => `<div class="order-row">${text ? `<div class="note">${text}</div>` : ''}
       <button class="mini-btn sw" role="switch" aria-checked="${!state.slotOrder}" onclick="setSlotOrder(${!state.slotOrder})">서포터 순서 자동 선택 <i></i></button></div>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
@@ -3511,7 +3519,7 @@ function memberCard(m, i, res, asm) {
       ${f('운명의 자리', `<select onchange="setM(${i},'cons',+this.value)">${range(0, 6).map(n => `<option value="${n}" ${n === m.cons ? 'selected' : ''}>${n}단계</option>`).join('')}</select>`)}
       ${f('성유물', `<select onchange="setSetChoice(${i},this.value)">${setChoiceOpts(m, c)}</select>`)}
       ${f('시간의 모래', `<select onchange="setMain(${i},'sands',this.value)">${opt(SANDS, m.mains.sands)}</select>`)}
-      ${f('공간의 성배', `<select onchange="setMain(${i},'goblet',this.value)">${opt(goblets, m.mains.goblet).replace(/ 원소 피해 보너스| 피해 보너스/g, ' 피해')}</select>`)}
+      ${f('공간의 성배', `<select onchange="setMain(${i},'goblet',this.value)">${opt(goblets, m.mains.goblet)}</select>`)}
       ${f('이성의 왕관', `<select onchange="setMain(${i},'circlet',this.value)">${opt(CIRCLET, m.mains.circlet)}</select>`)}
     </div>
     ${(() => { // 계산 전에도 같은 자리를 차지하도록 스탯 줄을 항상 그린다 (계산 전에는 보이지 않게, 값은 계산 후에 채움)
@@ -3519,7 +3527,7 @@ function memberCard(m, i, res, asm) {
       return `<div class="stats"${fs ? '' : ' style="visibility:hidden"'}>
       <span>HP<b>${v('hp', fmt)}</b></span><span>공격력<b>${v('atk', fmt)}</b></span><span>방어력<b>${v('def', fmt)}</b></span>
       <span>원소 마스터리<b>${v('em', fmt)}</b></span><span>치명타 확률<b>${v('cr', pc)}</b></span><span>치명타 피해<b>${v('cd', pc)}</b></span>
-      <span>원소 충전 효율<b>${v('er', pc)}</b></span><span>${c.ele ? ELE[c.ele][0] + ' 피해' : '피해'}<b>${v('ele', pc)}</b></span>
+      <span>원소 충전 효율<b>${v('er', pc)}</b></span><span>${STAT_KO[c.ele + '%'] || '원소 피해 보너스'}<b>${v('ele', pc)}</b></span>
     </div>`; })()}
     <div class="foot2">
       <div class="subs">부옵션 <span class="tag ${m.subsSrc === 'opt' ? 'cur' : ''}">${m.subsSrc === 'opt' ? 'gcsim 최적화' : (m.subsSrc === 'auto' ? '' : typeof DEFS !== 'undefined' && DEFS[m.gc] && DEFS[m.gc].subw ? '기본 배분 (KQM 평균)' : '기본 배분')}</span>
@@ -3643,7 +3651,7 @@ function llmBox() {
     <div class="note" style="border:0;margin-top:4px;padding-top:0">
       · <b>문법 설명 복사</b>를 눌러 ChatGPT·Gemini·Claude 같은 LLM에 붙여 넣고, 그 아래에 원하는 사이클을 적어 함께 보내면 됩니다.<br>
       · 예) <b>미코 eee, 오데트 ee, 미탸 e, 산드로네 e강공qe강공e강공</b><br>
-      · 받은 코드는 <b>직접 편집</b>을 누른 뒤 위 칸에 붙여 넣고, 맨 위의 <b>계산하기</b>를 누르면 됩니다. 복사한 글에는 지금 파티의 gcsim 이름과 캐릭터별 동작 예시가 들어 있어, 파티를 바꾸면 다시 복사해야 합니다.</div>
+      · 받은 코드는 위 칸에 붙여 넣고, 맨 위의 <b>계산하기</b>를 누르면 됩니다. 복사한 글에는 지금 파티의 gcsim 이름과 캐릭터별 동작 예시가 들어 있어, 파티를 바꾸면 다시 복사해야 합니다.</div>
   </div>`;
 }
 /* 글을 클립보드에 넣고 됐는지 돌려준다. 클립보드가 막힌 환경(앱 안의 브라우저 등)에서는 창에 띄워 예전 방식으로 복사해 보고,
@@ -3659,8 +3667,8 @@ async function copyText(text, title) {
 window.copyLlmGuide = async () => { if (await copyText(llmGuide(), 'LLM에게 줄 글')) { const msg = document.getElementById('llmMsg'); if (msg) msg.textContent = '복사했습니다.'; } };
 /* ---- 계산 기록 (2026-12-04 사용자 요청): "계산하기"로 끝난 계산을 이 브라우저에 남겨 "기록" 화면에서 보고 불러온다.
    같은 설정은 한 줄로 갱신하고, 최근 HIST_MAX개만 둔다. 자동 선택의 짧은 비교·순위 계산은 남기지 않는다.
-   같은 설정 = 실제로 돌린 gcsim 설정(장비·로테이션·계산 조건)과 반복 횟수가 같음 (2026-12-05: 자동 선택으로 고른 로테이션과
-   그 로테이션을 직접 고른 경우가 두 줄로 남던 것을 한 줄로). isig = 화면 입력값 (지금 설정과 같으면 불러오기 버튼을 숨김) */
+   같은 설정 = 실제로 돌린 gcsim 설정(장비·로테이션·계산 조건)과 반복 횟수가 같거나(2026-12-05), 화면에서 고를 수 있는 것이 모두 같음
+   (histSame, 2027-01-02: 블록 글의 표기만 바뀌어도 두 줄로 남던 것을 한 줄로). isig = 화면 입력값 (지금 설정과 같으면 불러오기 버튼을 숨김) */
 const HIST_KEY = 'gdps-hist', HIST_MAX = 50;
 let HIST = [];
 try { HIST = JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); if (!Array.isArray(HIST)) HIST = []; } catch (e) { HIST = []; }
@@ -3684,7 +3692,7 @@ function recordHist(res, rot, gcsl) {
   const snap = {}; Object.keys(state).forEach(k => { if (!HIST_SKIP.includes(k)) snap[k] = state[k]; });
   const e = { sig, isig, t: Date.now(), dps, kind: rot.kind, mode: state.rotMode || 'auto', snap: clone(snap) };
   if (rot.kind === 'custom') e.custom = rot.text;
-  HIST = [e, ...HIST.filter(h => h.sig !== sig && h.sig !== isig)].slice(0, HIST_MAX);
+  HIST = [e, ...HIST.filter(h => h.sig !== sig && h.sig !== isig && histSame(h) !== histSame(e))].slice(0, HIST_MAX);
   saveHist();
 }
 // 기록과 결과 링크가 같이 쓰는 되돌리기: 저장해 둔 설정으로 바꾸고 계산을 승인한다
@@ -3762,7 +3770,7 @@ const HICO = {
 window.delHist = i => { HIST.splice(i, 1); saveHist(); render(); };
 window.clearHist = () => { if (!HIST.length || !confirm('계산 기록을 모두 지울까요? 되돌릴 수 없습니다.')) return; HIST = []; saveHist(); render(); };
 /* 기록 줄의 "안 보이는 차이" (2026-12-05 사용자 요청): 사진(캐릭터·돌파·무기·재련·성유물 세트)과 로테이션 종류가 같은 줄끼리 묶어,
-   묶음 안에서 값이 다른 항목만 그 줄의 값으로 적는다. 특성은 늘 10/10/10이라 넣지 않는다. 알 수 없는 차이는 "세부 설정 다름" */
+   묶음 안에서 값이 다른 항목만 그 줄의 값으로 적는다. 특성은 늘 10/10/10이라 넣지 않는다 */
 const histLook = e => { const ms = (e.snap && e.snap.members) || [];
   return JSON.stringify([e.kind, ms.map(m => { const ss = Array.isArray(m.sets) ? m.sets : [];
     return [m.gc, m.cons, m.weapon, m.refine || 1, ss.length === 2 && ss[0] === ss[1] ? [ss[0]] : ss]; })]); };
@@ -3787,6 +3795,12 @@ function histHidden(e) {
   out.push(['it', String(s.iters), s.iters + '회']);
   return out;
 }
+// 화면에서 고를 수 있는 것이 모두 같으면 같은 설정이다. 로테이션 글의 표기나 자동으로 고른 사이클·부옵션만 다른 줄은 최근 것 하나만 둔다 (2027-01-02 사용자 요청)
+const histSame = e => JSON.stringify([histLook(e), histHidden(e).map(x => x[1]), e.kind === 'custom' ? e.custom || '' : '']);
+{ const seen = new Set(), n0 = HIST.length;
+  HIST = HIST.filter(e => { let k; try { k = histSame(e); } catch (x) { return false; }   // 깨진 기록은 화면에도 그릴 수 없으므로 버린다
+    if (seen.has(k)) return false; seen.add(k); return true; });
+  if (HIST.length !== n0) saveHist(); }
 function histDiffs() {
   const groups = {}, res = new Map();
   HIST.forEach(e => (groups[histLook(e)] = groups[histLook(e)] || []).push(e));
@@ -3800,7 +3814,7 @@ function histDiffs() {
       const L = [];
       if (texts.length > 1) L.push('로테이션 수정본 ' + (texts.indexOf(e.kind === 'custom' ? (e.custom || '') : '') + 1));
       H[j].forEach(([k, , label]) => { if (vary.includes(k)) L.push(label); });
-      res.set(e, L.length ? L.join(' · ') : '세부 설정 다름');
+      if (L.length) res.set(e, L.join(' · '));
     });
   });
   return res;
@@ -4330,16 +4344,15 @@ window.showSets = async (i) => {
   samePairs().filter(p => p.sets.map(twoKey).sort().join('|') !== cur2)
     .forEach(p => cands.push({ s: { ko: p.label, p4: '' }, two: true, patch: { sets: p.sets.slice() } }));
   if (cur2) cands.unshift({ s: { ko: m.sets.map(g => p2ko(ST[g].p2 || ST[g].ko)).join(' + '), p4: '' }, patch: { sets: m.sets.slice() } });
-  rankRun(i, cands, title, '고를 수 있는 모든 성유물 세트의 4세트 효과를 비교하고, 2+2세트는 2세트 효과가 같은 것끼리 맞춘 조합(공격력·HP·원소 마스터리·방어력)만 넣었습니다. 4성이 최대인 세트는 4성 성유물 스탯으로 계산합니다.'
+  rankRun(i, cands, title, '모든 성유물 세트의 4세트 효과를 비교하고, 2+2세트는 2세트 효과가 같은 것끼리 맞춘 조합(공격력·HP·원소 마스터리·방어력)만 넣었습니다. 4성이 최대인 세트는 4성 성유물 스탯으로 계산합니다.'
     + (rankRefits(i) ? ' 세트마다 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : ''),
     [['세트', x => esc(x.s.ko)]], { kind: 'sets' });
 };
 window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
-    (asm, repick) => (repick ? '0~6단계를 비교합니다. 단계마다 KQM DB, 자동 조립, 직접 편집 중 파티 DPS가 가장 높은 로테이션을 다시 고릅니다. 그래도 높은 단계가'
-      : asm ? '0~6단계를 비교합니다. 단계마다 서포터 순서, 서포터의 원소폭발, 메인 딜러가 공격하는 시간을 다시 고릅니다. 그래도 높은 단계가' : '0~6단계를 같은 로테이션으로 비교합니다. 높은 단계가') + ' 더 낮게 나오면 그 단계에 맞는 로테이션이 따로 필요하다는 뜻이라, 낮은 단계와 같은 값으로 표시하고 실제 값은 아래에 적습니다.'
-      + (rankRefits(i) ? ' 단계마다 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : ''),
+    '0~6단계를 비교합니다.' + (rankRefits(i) ? ' 단계마다 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : '')
+      + ' 로테이션이 바뀌는 운명의 자리는 자동 조립에 구현되어 있습니다.',
     [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons' });
 };
 
