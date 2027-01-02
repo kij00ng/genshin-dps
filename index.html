@@ -4369,6 +4369,8 @@ function footer() {
     ${(() => { const miss = D.chars.filter(c => c.gc && !ROT.BLOCKS[c.gc]).map(c => c.ko);
         return miss.length ? `· 자동 조립용 전용 블록이 없는 캐릭터(${miss.join(', ')})는 기본 블록을 씁니다.<br>` : ''; })()}
     · 한국어 명칭은 genshin-db 데이터를, 캐릭터 그림은 <a href="https://enka.network" target="_blank" rel="noopener">enka.network</a>의 게임 기본 초상화를 씁니다.<br>
+    · 성유물 부옵션은 종결 기준이 아니고, 캐릭터 블록을 모든 파티와 장비에 맞춰 최적화할 수는 없으며, 제작자가 잘 모르는 부분도 있어서 파티 DPS가 실제보다 낮게 나올 수 있습니다.
+      이 사이트의 목적은 파티에 맞는 무기와 성유물, 효율 좋은 운명의 자리를 비교해서 찾는 것입니다.<br>
     · 원신(Genshin Impact)의 이름과 게임 데이터는 HoYoverse의 것입니다. 이 사이트는 HoYoverse·KQM과 관계없는 개인 팬 사이트입니다.
   </div>`;
 }
