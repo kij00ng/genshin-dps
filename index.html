@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>원신 파티 DPS 분석</title>
+<title>원신 파티 DPS 계산기</title>
 <meta name="description" content="원신 파티 네 명을 고르면 gcsim으로 파티 DPS를 계산하고, 무기·성유물·운명의 자리 순위를 보여 줍니다. 설치 없이 브라우저에서 바로 쓸 수 있습니다.">
 <!-- 링크를 공유할 때 나오는 미리보기. 사이트 주소가 바뀌면 og:url과 og:image를 함께 고친다 -->
 <meta property="og:type" content="website">
-<meta property="og:title" content="원신 파티 DPS 분석">
+<meta property="og:title" content="원신 파티 DPS 계산기">
 <meta property="og:description" content="원신 파티 네 명을 고르면 gcsim으로 파티 DPS를 계산하고, 무기·성유물·운명의 자리 순위를 보여 줍니다. 설치 없이 브라우저에서 바로 쓸 수 있습니다.">
 <meta property="og:url" content="https://ciriila.github.io/genshin-dps/">
-<meta property="og:image" content="https://ciriila.github.io/genshin-dps/og.png">
+<meta property="og:image" content="https://ciriila.github.io/genshin-dps/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="원신 파티 DPS 분석: 파티 DPS와 무기·성유물 순위를 브라우저에서 바로 계산">
+<meta property="og:image:alt" content="원신 파티 DPS 계산기: 파티 DPS와 무기·성유물 순위를 브라우저에서 바로 계산">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1115'/%3E%3Crect x='6' y='7' width='20' height='4.6' rx='1.6' fill='%2380deea'/%3E%3Crect x='6' y='13.7' width='15' height='4.6' rx='1.6' fill='%23ba68c8'/%3E%3Crect x='6' y='20.4' width='10' height='4.6' rx='1.6' fill='%23ff8a65'/%3E%3C/svg%3E">
 <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#0f1115">
@@ -2590,7 +2590,7 @@ self.onmessage = async (e) => {
 </script>
 <script>'use strict';
 /* =====================================================================
-   원신 파티 DPS — 아무 4명이나 골라 gcsim으로 계산
+   원신 파티 DPS 계산기 — 아무 4명이나 골라 gcsim으로 계산
    ===================================================================== */
 const D = DATA3;
 // 대화봉: 엔진에 패시브가 없어(gcsim issue #850) 순위에 스탯만 있는 무기로 나와서 목록에서 뺀다
