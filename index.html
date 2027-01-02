@@ -2733,6 +2733,7 @@ const cfgVal = (k, v) => { const n = v === '' || v == null ? NaN : Math.round(+v
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null; };
 function saneCfg(st) {
   ['enemyLv', 'duration', 'iters'].forEach(k => { st[k] = cfgVal(k, st[k]) ?? CFG_RANGE[k][2]; });
+  if (st.rotMode !== 'assemble') st.slotOrder = false;   // 서포터 순서 스위치는 자동 조립에만 있다 (2027-01-02 사용자 요청). 다른 방식에서는 늘 자동
   st.res = (cfgVal('baseResPct', typeof st.res === 'number' ? st.res * 100 : null) ?? CFG_RANGE.baseResPct[2]) / 100;
 }
 /* 저장된 상태 불러오기: 데이터가 바뀌어 없어진 무기·세트는 기본값으로 */
@@ -2847,7 +2848,7 @@ const isFinite_ = t => !GC3.isLooping(t);
       서포터는 이름순으로 놓고 비교해서, 어느 칸에 넣었든 맞춤 전이든 후든 같은 설정이면 같은 사이클에서 출발한다(칸이 중요한 치오리 파티만 빼고).
    2) 맞춘 뒤: 맞춘 옵션으로 한 번 더 비교해 1% 넘게 높은 사이클이 있으면 바꾼다(state.fitOrder, 부옵션처럼 맞춤 결과의 하나).
    무기·성유물 순위는 지금 사이클을 모든 후보에 그대로 쓰고(st.cycle), 운명의 자리 순위는 단계마다 다시 고른다.
-   로테이션 탭에서 서포터 순서 자동을 끄면(st.slotOrder, 2026-12-30 사용자 요청) 순서는 칸 순서로 두고 원소폭발과 시간만 고른다 */
+   자동 조립에서 서포터 순서 자동을 끄면(st.slotOrder, 2026-12-30 사용자 요청) 순서는 칸 순서로 두고 원소폭발과 시간만 고른다 */
 // 순서 자동 선택을 꺼도 다른 서포터보다 먼저 나오는 서포터 (사용자가 순서를 정한 캐릭터. 메인 딜러가 먼저 쓰는 행동은 블록의 pre)
 const ORDER_FRONT = { danica: m => m.cons < 2 };   // 2돌부터는 교체해 들어올 때 「호위의 의지」가 나가므로 칸 순서대로
 const inFront = m => ORDER_FRONT[m.gc] && ORDER_FRONT[m.gc](m) ? 1 : 0;
@@ -3305,8 +3306,7 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
-    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${autoNotes()}`) + similarTeams()
-      : (state.rotMode || 'auto') === 'auto' && (rot.kind === 'assemble' || state.slotOrder) ? orderRow() : ''}
+    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${autoNotes()}`) + similarTeams() : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" aria-label="로테이션 글" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
@@ -3409,7 +3409,7 @@ function similarTeams() {
 window.swapMember = (out, inn) => { const i = state.members.findIndex(m => m.gc === out); if (i < 0 || !CH[inn]) return; state.members[i] = recallMember(inn); render(); };
 const modeBtn = (k, label) => `<button class="mini-btn" style="${state.rotMode === k ? 'border-color:var(--acc);color:var(--acc)' : ''}" onclick="setRotMode('${k}')">${label}</button>`;
 // 자동 조립 설명과 그 옆의 서포터 순서 자동 켜기/끄기
-const orderRow = text => `<div class="order-row">${text ? `<div class="note">${text}</div>` : ''}
+const orderRow = text => `<div class="order-row"><div class="note">${text}</div>
       <button class="mini-btn sw" role="switch" aria-checked="${!state.slotOrder}" onclick="setSlotOrder(${!state.slotOrder})">서포터 순서 자동 선택 <i></i></button></div>`;
 function autoNotes() {
   const miss = state.members.map((m, i) => i === state.driver ? (ROT.hasBlock(m.gc, 'driver') ? null : CH[m.gc].ko + '(딜러)') : (ROT.hasBlock(m.gc, 'support') ? null : CH[m.gc].ko)).filter(Boolean);
@@ -3710,6 +3710,7 @@ window.loadHist = i => {
   const sn = clone(e.snap || {}), ms = (sn.members || []).map(m => sane(m));
   if (sn.driver > 0 && ms[sn.driver]) ms.unshift(ms.splice(sn.driver, 1)[0]);   // 메인 딜러가 1번 칸이 아닌 채로 계산된 기록 (2026-12-25 전)
   if (ms.length !== 4 || !ms.every(Boolean)) { alert('이 기록은 지금 사이트에서 불러올 수 없습니다(없어진 캐릭터가 있습니다).'); return; }
+  if (sn.slotOrder && e.kind === 'assemble') sn.rotMode = 'assemble';   // 자동 선택에도 스위치가 있던 때, 칸 순서대로 계산한 기록
   restore(sn, ms, e.custom);
   if (location.hash) location.hash = ''; else { render(); window.scrollTo(0, 0); }
 };
@@ -3855,7 +3856,8 @@ function histSec() {
 window.setSlotOrder = on => { state.slotOrder = on; render(); };
 window.setRotMode = (k) => { state.adaptLow = false;
   if (k === 'custom' && state.rotMode !== 'custom') state.rotCustom = customOf(state) || rotationOf(state).text;
-  state.rotMode = k; render();
+  state.rotMode = k; if (k !== 'assemble') state.slotOrder = false;   // 스위치가 안 보이는 곳에서는 늘 자동
+  render();
 };
 // 편집한 내용은 이 파티의 직접 편집 로테이션으로 기억한다 (자동 선택 비교에도 들어간다)
 // LLM 답을 붙여 넣을 때 앞뒤의 코드 블록 표시(```gcsl … ```)는 떼어 낸다
@@ -4353,7 +4355,7 @@ window.showCons = (i) => {
   const m = state.members[i], c = CH[m.gc];
   rankRun(i, range(0, 6).map(n => ({ n, patch: { cons: n } })), `${c.ko} — 운명의 자리`,
     '0~6단계를 비교합니다.' + (rankRefits(i) ? ' 단계마다 효과로 생기는 스탯 불균형을 주옵션·부옵션으로 다시 맞춘 뒤 계산한 결과입니다.' : '')
-      + ' 로테이션이 바뀌는 운명의 자리는 자동 조립에 구현되어 있습니다.',
+      + ' 캐릭터 행동이 바뀌는 운명의 자리는 자동 조립에 구현되어 있습니다.',
     [['단계', x => x.n + '단계']], { monotone: true, altRotation: true, kind: 'cons' });
 };
 
