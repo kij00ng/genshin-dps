@@ -3306,7 +3306,7 @@ function render() {
         : '에너지가 조금 모자라 건너뛴 원소폭발은 사이클 뒤쪽에서 에너지가 차는 대로 씁니다';
       return `<div class="note" style="border:0;margin-top:4px;padding-top:0">${txt}. 이 파티는 원소폭발을 그냥 건너뛸 때보다 이 방식이 <b>${sign((pk.mode === 'wait' ? pk.waited : pk.retried) / pk.skip - 1)}</b> 높습니다(같은 장비로 짧게 비교한 값).</div>`; })()}
     ${rot.autoPicked ? pickNote(rot) : ''}
-    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만들고, 1번 칸이 메인 딜러입니다. ${autoNotes()}`) + similarTeams() : ''}
+    ${state.rotMode === 'assemble' ? orderRow(`<b>자동 조립</b>은 캐릭터마다 정해 둔 행동 묶음(블록)을 이어 붙여 로테이션을 만든 것입니다. 캐릭터마다 메인 딜러 블록, 서포터 블록이 존재하며, 운명의 자리에 따라 달라질 수 있습니다. 파티 편성에서 1번 칸은 메인 딜러 블록, 2·3·4번 칸은 서포터 블록을 사용하며 서포터 블록의 순서는 파티 DPS가 높은 순서가 자동으로 선택됩니다. 서포터 순서 자동 선택을 끄면 2·3·4번 칸 순서대로 행동합니다. 일부 캐릭터(아를레키노, 다니카 등)는 예외적으로 가장 먼저 행동합니다.${autoNotes()}`) + similarTeams() : ''}
     ${kqmState === 'loading' ? '<div class="note" style="border:0">KQM DB 로테이션을 불러오는 중…</div>' : kqmState === 'error' ? '<div class="note" style="border:0;color:var(--warn)">KQM DB 로테이션을 불러오지 못했습니다.</div>' : ''}
     <textarea id="rotText" aria-label="로테이션 글" spellcheck="false" ${rot.kind === 'custom' ? '' : 'readonly'} onchange="setRotCustom(this.value)"
       style="width:100%;min-height:${Math.min(420, 40 + rot.text.split('\n').length * 17)}px;margin-top:8px;background:var(--code);color:var(--codeTx);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.4 ui-monospace,Consolas,monospace">${esc(rot.text)}</textarea>
