@@ -3,7 +3,7 @@
 캐릭터 4명을 골라 [gcsim](https://github.com/genshinsim/gcsim)을 브라우저 안에서 돌려 파티 DPS를 계산하는 사이트입니다.
 무기·성유물·운명의 자리 순위, 성유물 주옵션·부옵션 자동 최적화, KQM DB 로테이션을 지원합니다.
 
-사이트: https://ciriila.github.io/genshin-dps/
+사이트: https://partydps.com/
 
 ## 파일
 | 파일 | 내용 |
