@@ -127,7 +127,8 @@ html.fit .wrap{padding-bottom:10px}
 .partybar .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .partybar .pn i{font-style:normal}
 .mc .art{cursor:pointer}
 /* 파티 편성 창: 목록을 내려도 1~4번 칸은 위에 남는다 */
-.pstick{position:sticky;top:-1px;z-index:2;background:var(--panel);margin-top:7px;padding:1px 0 6px} .pstick .pslots{margin-top:0}
+/* 1~4번 칸과 원소 단추는 스크롤되는 목록 밖에 둔다: 목록을 움직여도 자리가 그대로 (2027-01-02 사용자 요청) */
+.pstick{margin-top:12px;padding-bottom:6px} .pstick .pslots{margin-top:0} .pstick + .scroll{margin-top:0}
 .pjump{display:none;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
 .pjump button{padding:5px 0;font-size:12px;border-color:color-mix(in srgb,var(--el) 50%,var(--line));background:color-mix(in srgb,var(--el) 14%,var(--panel))}
 .plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
@@ -3459,11 +3460,11 @@ function drawParty(keep) {
       return `<button class="pc ${k >= 0 ? 'sel' : ''}" style="--el:${ELE[e][1]}" title="${esc(c.ko)}${c.est ? ' (추정)' : c.meas ? ' (직접 측정)' : c.wip ? ' (검토 중)' : ''}" onclick="pickChar('${c.gc}')">
         ${k >= 0 ? `<span class="n">${k + 1}</span>` : ''}${portrait(c.gc)}<span class="nm">${esc(c.ko)}</span></button>`; }).join('')}</div></div>`;
   }).join('');
-  modal('파티 편성', '',
+  modal('파티 편성', '', groups, keep,
     `<div class="pstick"><div class="pslots">${slots}</div><div class="pjump">${ELE_ORDER.map(e =>
-      `<button style="--el:${ELE[e][1]}" onclick="jumpEle('${e}')">${ELE[e][0]}</button>`).join('')}</div></div>${groups}`, keep);
+      `<button style="--el:${ELE[e][1]}" onclick="jumpEle('${e}')">${ELE[e][0]}</button>`).join('')}</div></div>`);
 }
-window.jumpEle = e => { const s = document.querySelector('#modal .scroll'); s.scrollTop = document.getElementById('pg-' + e).offsetTop - s.offsetTop - s.querySelector('.pstick').offsetHeight; };
+window.jumpEle = e => { const s = document.querySelector('#modal .scroll'); s.scrollTop = document.getElementById('pg-' + e).offsetTop - s.offsetTop; };
 window.pickSlot = i => { PICK.slot = i; drawParty(true); };
 window.pickChar = gc => {
   const d = PICK.draft, s = PICK.slot, k = d.indexOf(gc);
@@ -3882,10 +3883,10 @@ const optSig = st => { const r = rotationOf(st), way = r.kind === 'kqm' ? burstM
 const BACK = window.history && window.history.pushState ? window.history : null;
 const modalOpen = () => document.getElementById('modal').classList.contains('on');
 let backs = 0;   // 닫으면서 부른 뒤로 가기: 이것 때문에 온 popstate는 무시한다
-function modal(title, sub, body, keep) {
+function modal(title, sub, body, keep, head = '') {   // head: 제목과 목록 사이에 고정해 둘 것
   const sc = document.querySelector('#modal .scroll');
   const prev = keep && sc ? sc.scrollTop : 0;
-  document.getElementById('modalBody').innerHTML = `<h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}<div class="scroll">${body}</div>`;
+  document.getElementById('modalBody').innerHTML = `<h2>${title}</h2>${sub ? `<div class="sub">${sub}</div>` : ''}${head}<div class="scroll">${body}</div>`;
   if (BACK && !modalOpen()) BACK.pushState({ modal: 1 }, '');
   document.getElementById('modal').classList.add('on');
   if (!keep) document.querySelector('#modal .inner').scrollTop = 0;
