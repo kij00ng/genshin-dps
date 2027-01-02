@@ -3841,7 +3841,7 @@ function histSec() {
     const rot = KIND[e.kind] || e.kind;
     return `<div class="hrow">
       <div class="hg">${gear}</div>
-      <div class="hrot">${esc(rot)} 로테이션${DIFF.has(e) ? `<div class="hdiff" title="${esc(DIFF.get(e))}">${esc(DIFF.get(e))}</div>` : ''}</div>
+      <div class="hrot">${esc(rot)}${DIFF.has(e) ? `<div class="hdiff" title="${esc(DIFF.get(e))}">${esc(DIFF.get(e))}</div>` : ''}</div>
       <div class="hdps">${fmt(e.dps)}</div>
       <div class="hact">${now ? '<i></i>' : `<button title="불러오기" aria-label="불러오기" onclick="loadHist(${i})">${HICO.load}</button>`}<button class="del" title="지우기" aria-label="지우기" onclick="delHist(${i})">${HICO.del}</button></div>
     </div>`; }).join('');
